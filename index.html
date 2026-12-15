@@ -2206,19 +2206,29 @@ const q = state.searchQuery.trim().toLowerCase();
 
       document.getElementById('kpiFairOdds').textContent = formatFairOdds(hitRate);
 
-      const lastVal = sliceLogs[0][state.selectedStat];
+      const firstLog = sliceLogs[0];
+      const rawLastVal = firstLog && firstLog[state.selectedStat] != null ? Number(firstLog[state.selectedStat]) : 0;
+      const lastVal = Number.isFinite(rawLastVal) ? rawLastVal : 0;
       const lastHit = state.propSide === 'OVER' ? lastVal > state.customLine : lastVal < state.customLine;
       const lastEl = document.getElementById('kpiLastGame');
-      lastEl.textContent = lastVal;
-      lastEl.className = `font-mono text-xl font-extrabold ${lastHit ? 'text-emerald-400' : 'text-rose-400'}`;
-      document.getElementById('kpiLastGameOpp').textContent = `vs ${sliceLogs[0].opp}`;
+      if (lastEl) {
+        lastEl.textContent = firstLog ? lastVal : '-';
+        lastEl.className = `font-mono text-xl font-extrabold ${!firstLog ? 'text-slate-400' : (lastHit ? 'text-emerald-400' : 'text-rose-400')}`;
+      }
+      const lastOppEl = document.getElementById('kpiLastGameOpp');
+      if (lastOppEl) {
+        lastOppEl.textContent = firstLog && firstLog.opp ? `vs ${firstLog.opp}` : '';
+      }
 
       // Render Bar Chart
       const chartContainer = document.getElementById('chartContainer');
+      if (!chartContainer) return;
       chartContainer.innerHTML = '';
 
-      const chronoLogs = [...sliceLogs].reverse();
-      const maxVal = Math.max(...values, state.customLine * 1.25, 5);
+      const safeValues = Array.isArray(values) && values.length
+        ? values.map(v => (Number.isFinite(Number(v)) ? Number(v) : 0))
+        : [0];
+      const maxVal = Math.max(...safeValues, state.customLine * 1.25, 5);
       const lineBottomPct = Math.min(94, Math.max(6, (state.customLine / maxVal) * 100));
 
       const thresholdLine = document.createElement('div');
