@@ -2729,31 +2729,57 @@ const q = state.searchQuery.trim().toLowerCase();
           }
 
          try {
-            const playersMap =
-              (parsed.playersByTeam && typeof parsed.playersByTeam === 'object' && parsed.playersByTeam) ||
-              (parsed.players && typeof parsed.players === 'object' && parsed.players) ||
-              parsed;
+            const rawMap =
+              (parsed.playersByTeam && typeof parsed.playersByTeam === 'object' && !Array.isArray(parsed.playersByTeam) && parsed.playersByTeam) ||
+              (parsed.players && typeof parsed.players === 'object' && !Array.isArray(parsed.players) && parsed.players) ||
+              (parsed.teams && typeof parsed.teams === 'object' && !Array.isArray(parsed.teams) && parsed.teams) ||
+              null;
 
-            Object.keys(playersMap).forEach((teamKey) => {
-              if (Array.isArray(playersMap[teamKey])) {
-                const normKey = normalizeTeamAbbr(teamKey);
-                const mappedPlayers = playersMap[teamKey]
+            if (rawMap) {
+              const nextPlayersByTeam = {};
+              Object.keys(rawMap).forEach((teamKey) => {
+                const list = Array.isArray(rawMap[teamKey])
+                  ? rawMap[teamKey]
+                  : (rawMap[teamKey] && Array.isArray(rawMap[teamKey].players) ? rawMap[teamKey].players : null);
+                if (!Array.isArray(list)) return;
+
+                const normKey = normalizeTeamAbbr(teamKey) || teamKey;
+                const mappedPlayers = list
                   .filter((p) => p && typeof p === 'object')
-                  .map((p, idx) => ({
-                    ...p,
-                    id: p.id ?? `${normKey || teamKey}-${idx}`,
-                    logs: Array.isArray(p.logs) ? p.logs : [],
-                  }));
+                  .map((p, idx) => {
+                    const rawLogs = Array.isArray(p.logs)
+                      ? p.logs
+                      : (Array.isArray(p.gameLogs) ? p.gameLogs : (Array.isArray(p.games) ? p.games : []));
+                    return {
+                      ...p,
+                      id: p.id ?? p.playerId ?? `${normKey}-${idx}`,
+                      name: p.name ?? p.playerName ?? p.fullName ?? `Player ${idx + 1}`,
+                      team: normalizeTeamAbbr(p.team ?? p.teamAbbr ?? normKey) || normKey,
+                      pos: p.pos ?? p.position ?? '',
+                      logs: rawLogs,
+                    };
+                  });
 
-                state.playersByTeam[normKey] = mappedPlayers;
+                nextPlayersByTeam[normKey] = mappedPlayers;
                 if (normKey !== teamKey) {
-                  state.playersByTeam[teamKey] = mappedPlayers;
+                  nextPlayersByTeam[teamKey] = mappedPlayers;
                 }
-              }
-            });
+              });
 
-            if (Array.isArray(parsed.todays_games)) {
-              state.todaysGames = parsed.todays_games;
+              if (Object.keys(nextPlayersByTeam).length > 0) {
+                state.playersByTeam = nextPlayersByTeam;
+              }
+            }
+
+            const importedGames = Array.isArray(parsed.todays_games)
+              ? parsed.todays_games
+              : (Array.isArray(parsed.todaysGames)
+                ? parsed.todaysGames
+                : (Array.isArray(parsed.games) ? parsed.games : null));
+
+            if (importedGames) {
+              state.todaysGames = importedGames;
+              state._manualSlateLocked = true;
               saveSlateToStorage();
               applySlateAfterUpdate(`data.json (${parsed.date || getTodayDateString()})`);
             } else {
@@ -2776,7 +2802,9 @@ const q = state.searchQuery.trim().toLowerCase();
       bindEvents();
       autoBuildTeamCombo(true);
       refreshAll();
-      await fetchLiveNBASchedule(false);
+      if (!state._manualSlateLocked && (!Array.isArray(state.todaysGames) || state.todaysGames.length === 0)) {
+        await fetchLiveNBASchedule(false);
+      }
     });
   </script>
 </body>
