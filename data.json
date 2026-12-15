@@ -1,6 +1,157 @@
 {
-"lastSynced": "2026-12-15T14:22:00Z",
-"matchups": \[\],
-"players": {},
-"teams": {}
+  "updatedAtUtc": "2026-12-15T18:57:40.445198+00:00",
+  "todaysGames": [],
+  "teams": [
+    {
+      "abbr": "ATL",
+      "name": "Atlanta Hawks",
+      "div": "Southeast"
+    },
+    {
+      "abbr": "BOS",
+      "name": "Boston Celtics",
+      "div": "Atlantic"
+    },
+    {
+      "abbr": "BKN",
+      "name": "Brooklyn Nets",
+      "div": "Atlantic"
+    },
+    {
+      "abbr": "CHA",
+      "name": "Charlotte Hornets",
+      "div": "Southeast"
+    },
+    {
+      "abbr": "CHI",
+      "name": "Chicago Bulls",
+      "div": "Central"
+    },
+    {
+      "abbr": "CLE",
+      "name": "Cleveland Cavaliers",
+      "div": "Central"
+    },
+    {
+      "abbr": "DAL",
+      "name": "Dallas Mavericks",
+      "div": "Southwest"
+    },
+    {
+      "abbr": "DEN",
+      "name": "Denver Nuggets",
+      "div": "Northwest"
+    },
+    {
+      "abbr": "DET",
+      "name": "Detroit Pistons",
+      "div": "Central"
+    },
+    {
+      "abbr": "GSW",
+      "name": "Golden State Warriors",
+      "div": "Pacific"
+    },
+    {
+      "abbr": "HOU",
+      "name": "Houston Rockets",
+      "div": "Southwest"
+    },
+    {
+      "abbr": "IND",
+      "name": "Indiana Pacers",
+      "div": "Central"
+    },
+    {
+      "abbr": "LAC",
+      "name": "LA Clippers",
+      "div": "Pacific"
+    },
+    {
+      "abbr": "LAL",
+      "name": "Los Angeles Lakers",
+      "div": "Pacific"
+    },
+    {
+      "abbr": "MEM",
+      "name": "Memphis Grizzlies",
+      "div": "Southwest"
+    },
+    {
+      "abbr": "MIA",
+      "name": "Miami Heat",
+      "div": "Southeast"
+    },
+    {
+      "abbr": "MIL",
+      "name": "Milwaukee Bucks",
+      "div": "Central"
+    },
+    {
+      "abbr": "MIN",
+      "name": "Minnesota Timberwolves",
+      "div": "Northwest"
+    },
+    {
+      "abbr": "NOP",
+      "name": "New Orleans Pelicans",
+      "div": "Southwest"
+    },
+    {
+      "abbr": "NYK",
+      "name": "New York Knicks",
+      "div": "Atlantic"
+    },
+    {
+      "abbr": "OKC",
+      "name": "Oklahoma City Thunder",
+      "div": "Northwest"
+    },
+    {
+      "abbr": "ORL",
+      "name": "Orlando Magic",
+      "div": "Southeast"
+    },
+    {
+      "abbr": "PHI",
+      "name": "Philadelphia 76ers",
+      "div": "Atlantic"
+    },
+    {
+      "abbr": "PHX",
+      "name": "Phoenix Suns",
+      "div": "Pacific"
+    },
+    {
+      "abbr": "POR",
+      "name": "Portland Trail Blazers",
+      "div": "Northwest"
+    },
+    {
+      "abbr": "SAC",
+      "name": "Sacramento Kings",
+      "div": "Pacific"
+    },
+    {
+      "abbr": "SAS",
+      "name": "San Antonio Spurs",
+      "div": "Southwest"
+    },
+    {
+      "abbr": "TOR",
+      "name": "Toronto Raptors",
+      "div": "Atlantic"
+    },
+    {
+      "abbr": "UTA",
+      "name": "Utah Jazz",
+      "div": "Northwest"
+    },
+    {
+      "abbr": "WAS",
+      "name": "Washington Wizards",
+      "div": "Southeast"
+    }
+  ],
+  "note": "Populate player logs and defensive metrics from your data source in this script."
 }
