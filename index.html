@@ -2095,28 +2095,43 @@ const q = state.searchQuery.trim().toLowerCase();
         statusBadge.textContent = tr.statusOffDay;
       }
 
-      document.getElementById('playerMetaLine').innerHTML = tr.playerMetaLine(lastLog.date, lastLog.opp, lastLog.result, lastLog.min);
+      const playerMetaEl = document.getElementById('playerMetaLine');
+      if (playerMetaEl) {
+        if (lastLog && typeof lastLog === 'object') {
+          playerMetaEl.innerHTML = tr.playerMetaLine(
+            lastLog.date || '-',
+            lastLog.opp || '-',
+            lastLog.result || '-',
+            lastLog.min ?? '-'
+          );
+        } else {
+          playerMetaEl.textContent = tr.noRecentGame || 'Δεν υπάρχουν διαθέσιμα στατιστικά αγώνων';
+        }
+      }
 
       // Opponent Dropdown
       const oppSelect = document.getElementById('opponentSelect');
-      oppSelect.innerHTML = '';
-      ALL_30_TEAMS.filter(team => team.abbr !== player.team).forEach(opp => {
-        const opt = document.createElement('option');
-        opt.value = opp.abbr;
-        const posRank = opp.oppDefPos[player.pos] || opp.defRank;
-        opt.textContent = tr.oppOptionText(opp.abbr, opp.name, posRank);
-        if (opp.abbr === state.selectedOpponent) opt.selected = true;
-        oppSelect.appendChild(opt);
-      });
+      if (oppSelect) {
+        oppSelect.innerHTML = '';
+        ALL_30_TEAMS.filter(team => team.abbr !== player.team).forEach(opp => {
+          const opt = document.createElement('option');
+          opt.value = opp.abbr;
+          const posRank = (opp.oppDefPos && opp.oppDefPos[player.pos]) || opp.defRank || 15;
+          opt.textContent = tr.oppOptionText(opp.abbr, opp.name, posRank);
+          if (opp.abbr === state.selectedOpponent) opt.selected = true;
+          oppSelect.appendChild(opt);
+        });
+      }
 
-      const oppMeta = getTeamMeta(state.selectedOpponent);
-      const posDefRank = oppMeta.oppDefPos[player.pos] || oppMeta.defRank;
+      const oppMeta = getTeamMeta(state.selectedOpponent) || ALL_30_TEAMS.find(t => t.abbr !== player.team) || ALL_30_TEAMS[0];
+      const posDefRank = (oppMeta && oppMeta.oppDefPos && oppMeta.oppDefPos[player.pos]) || (oppMeta && oppMeta.defRank) || 15;
       const defSummaryEl = document.getElementById('oppDefSummary');
-      let defTag = `<span class="font-mono font-bold text-amber-400">${tr.defAverage(posDefRank)}</span>`;
-      if (posDefRank >= 21) defTag = `<span class="font-mono font-bold text-emerald-400">${tr.defFavorable(posDefRank)}</span>`;
-      if (posDefRank <= 8) defTag = `<span class="font-mono font-bold text-rose-400">${tr.defTough(posDefRank)}</span>`;
-      defSummaryEl.innerHTML = `<span class="text-slate-400">${tr.oppDefPrefix(player.pos)}</span>${defTag}`;
-
+      if (defSummaryEl) {
+        let defTag = `<span class="font-mono font-bold text-amber-400">${tr.defAverage(posDefRank)}</span>`;
+        if (posDefRank >= 21) defTag = `<span class="font-mono font-bold text-emerald-400">${tr.defFavorable(posDefRank)}</span>`;
+        if (posDefRank <= 8) defTag = `<span class="font-mono font-bold text-rose-400">${tr.defTough(posDefRank)}</span>`;
+        defSummaryEl.innerHTML = `<span class="text-slate-400">${tr.oppDefPrefix(player.pos)}</span>${defTag}`;
+      }
       // Stat Category Tabs
       const statTabsEl = document.getElementById('statCategoryTabs');
       statTabsEl.innerHTML = '';
