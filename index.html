@@ -2241,10 +2241,13 @@ const q = state.searchQuery.trim().toLowerCase();
       `;
       chartContainer.appendChild(thresholdLine);
 
+      const chronoLogs = Array.isArray(sliceLogs) ? [...sliceLogs].reverse() : [];
       chronoLogs.forEach(log => {
-        const val = log[state.selectedStat];
+        if (!log || typeof log !== 'object') return;
+        const rawVal = log[state.selectedStat];
+        const val = Number.isFinite(Number(rawVal)) ? Number(rawVal) : 0;
         const isHit = state.propSide === 'OVER' ? val > state.customLine : val < state.customLine;
-        const barHeightPct = Math.max(8, (val / maxVal) * 100);
+        const barHeightPct = Math.max(8, Math.min(100, (val / maxVal) * 100));
 
         const col = document.createElement('div');
         col.className = 'flex-1 h-full flex flex-col justify-end items-center group relative z-0';
@@ -2258,8 +2261,8 @@ const q = state.searchQuery.trim().toLowerCase();
               : 'bg-gradient-to-t from-rose-600/75 to-rose-400/90'
           }" style="height: ${barHeightPct}%"></div>
           <div class="mt-1.5 text-center leading-tight">
-            <span class="block font-mono text-[9px] font-bold text-slate-300">${log.opp}</span>
-            <span class="block font-mono text-[8px] text-slate-500">${log.date}</span>
+            <span class="block font-mono text-[9px] font-bold text-slate-300">${log.opp || '-'}</span>
+            <span class="block font-mono text-[8px] text-slate-500">${log.date || '-'}</span>
           </div>
         `;
         chartContainer.appendChild(col);
