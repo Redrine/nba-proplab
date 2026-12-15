@@ -2738,6 +2738,10 @@ const q = state.searchQuery.trim().toLowerCase();
             refreshAll();
             showToast(tr.toastImportedJson(file.name));
           }
+        };
+        reader.readAsText(file);
+      });
+    }
 
     // Boot Application
     window.addEventListener('DOMContentLoaded', async () => {
@@ -2747,5 +2751,7 @@ const q = state.searchQuery.trim().toLowerCase();
       await fetchLiveNBASchedule(false);
     });
   </script>
+</body>
+</html>
 </body>
 </html>
