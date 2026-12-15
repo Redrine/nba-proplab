@@ -2656,11 +2656,7 @@ const q = state.searchQuery.trim().toLowerCase();
         if (!file) return;
         const reader = new FileReader();
         reader.onload = (evt) => {
-          try {
-            const parsed = JSON.parse(evt.target.result);
-            if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
-
-           let parsed;
+          let parsed;
           try {
             parsed = JSON.parse(evt.target.result);
             if (!parsed || typeof parsed !== 'object') {
