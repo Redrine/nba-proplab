@@ -1683,12 +1683,44 @@ print(f"Saved data.json -> Today games: {len(todays_games)}")</pre>
     // ============================================================================
     // HELPER FUNCTIONS
     // ============================================================================
+    const TEAM_ABBR_ALIASES = {
+      SA: 'SAS',
+      SAS: 'SAS',
+      NO: 'NOP',
+      NOP: 'NOP',
+      GS: 'GSW',
+      GSW: 'GSW',
+      UTAH: 'UTA',
+      UTA: 'UTA',
+      WSH: 'WAS',
+      WAS: 'WAS',
+      NY: 'NYK',
+      NYK: 'NYK',
+    };
+
+    function normalizeTeamAbbr(abbr) {
+      if (!abbr) return '';
+      const clean = String(abbr).trim().toUpperCase();
+      return TEAM_ABBR_ALIASES[clean] || clean;
+    }
+
     function getTeamTodayGame(teamAbbr) {
-      return state.todaysGames.find(g => g.away === teamAbbr || g.home === teamAbbr) || null;
+      const target = normalizeTeamAbbr(teamAbbr);
+      return (
+        state.todaysGames.find(
+          (g) =>
+            normalizeTeamAbbr(g.away) === target ||
+            normalizeTeamAbbr(g.home) === target
+        ) || null
+      );
     }
 
     function getTeamMeta(teamAbbr) {
-      return ALL_30_TEAMS.find(t => t.abbr === teamAbbr) || ALL_30_TEAMS[0];
+      const target = normalizeTeamAbbr(teamAbbr);
+      return (
+        ALL_30_TEAMS.find((t) => normalizeTeamAbbr(t.abbr) === target) ||
+        ALL_30_TEAMS[0]
+      );
     }
 
     function getActivePlayer() {
