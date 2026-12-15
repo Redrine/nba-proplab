@@ -2728,7 +2728,30 @@ const q = state.searchQuery.trim().toLowerCase();
             return;
           }
 
-         try {
+      try {
+            const existingLogsById = new Map();
+            const existingLogsByName = new Map();
+            const normName = (n) =>
+              String(n || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]/g, '');
+
+            Object.values(state.playersByTeam || {}).forEach((group) => {
+              const arr = Array.isArray(group) ? group : (group && Array.isArray(group.players) ? group.players : []);
+              arr.forEach((p) => {
+                if (!p || typeof p !== 'object') return;
+                const logs = Array.isArray(p.logs) ? p.logs : [];
+                if (!logs.length) return;
+                if (p.id !== undefined && p.id !== null) {
+                  existingLogsById.set(String(p.id), logs);
+                }
+                const kName = normName(p.name || p.playerName || p.fullName);
+                if (kName) existingLogsByName.set(kName, logs);
+              });
+            });
+
             const rawMap =
               (parsed.playersByTeam && typeof parsed.playersByTeam === 'object' && !Array.isArray(parsed.playersByTeam) && parsed.playersByTeam) ||
               (parsed.players && typeof parsed.players === 'object' && !Array.isArray(parsed.players) && parsed.players) ||
@@ -2747,16 +2770,23 @@ const q = state.searchQuery.trim().toLowerCase();
                 const mappedPlayers = list
                   .filter((p) => p && typeof p === 'object')
                   .map((p, idx) => {
+                    const playerId = p.id ?? p.playerId ?? `${normKey}-${idx}`;
+                    const playerName = p.name ?? p.playerName ?? p.fullName ?? `Player ${idx + 1}`;
                     const rawLogs = Array.isArray(p.logs)
                       ? p.logs
                       : (Array.isArray(p.gameLogs) ? p.gameLogs : (Array.isArray(p.games) ? p.games : []));
+                    const finalLogs =
+                      rawLogs.length > 0
+                        ? rawLogs
+                        : (existingLogsById.get(String(playerId)) || existingLogsByName.get(normName(playerName)) || []);
+
                     return {
                       ...p,
-                      id: p.id ?? p.playerId ?? `${normKey}-${idx}`,
-                      name: p.name ?? p.playerName ?? p.fullName ?? `Player ${idx + 1}`,
+                      id: playerId,
+                      name: playerName,
                       team: normalizeTeamAbbr(p.team ?? p.teamAbbr ?? normKey) || normKey,
                       pos: p.pos ?? p.position ?? '',
-                      logs: rawLogs,
+                      logs: finalLogs,
                     };
                   });
 
