@@ -1,0 +1,2631 @@
+<!DOCTYPE html>
+<html lang="el" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PropLab NBA — All-Teams Analytics & Multi-Leg Combo Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bgBase: '#090d16',
+            bgPanel: '#0f1623',
+            bgCard: '#151e30',
+            bgHover: '#1c273e',
+            borderSubtle: '#1f2b42',
+            accentBlue: '#3b82f6',
+            accentEmerald: '#10b981',
+            accentRose: '#f43f5e',
+            accentAmber: '#f59e0b',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbars for pro dashboard feel */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #1f2b42; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334669; }
+    .tab-active {
+      background: linear-gradient(135deg, rgba(59,130,246,0.22), rgba(16,185,129,0.14));
+      border-color: rgba(59,130,246,0.55);
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body class="bg-bgBase text-slate-100 font-sans antialiased selection:bg-blue-500/30 selection:text-blue-200 overflow-x-hidden">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-30 bg-bgPanel/95 backdrop-blur-md border-b border-borderSubtle px-4 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand + Live Sync Status -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">PropLab <span class="text-blue-400">NBA</span></h1>
+            <span id="liveSlateStatusBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
+              <span id="liveSlateStatusText">Έλεγχος προγράμματος...</span>
+            </span>
+          </div>
+          <p id="headerSubtitle" class="text-xs text-slate-400 hidden sm:block">Βάση 30 Ομάδων • Ζωντανό Πρόγραμμα • Μηχανή Συνδυασμών</p>
+        </div>
+      </div>
+
+      <!-- Global Actions: Language Selector, Edit Slate, Catch-Up Sync & Upload JSON -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- 5-Language Switcher Menu -->
+        <div class="relative">
+          <label for="langSelect" class="sr-only">Language</label>
+          <select id="langSelect" aria-label="Language" class="px-2.5 py-2 rounded-xl bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-bold text-slate-100 outline-none focus:border-blue-500 transition cursor-pointer">
+            <option value="el">🇬🇷 EL • Ελληνικά</option>
+            <option value="en">🇬🇧 EN • English</option>
+            <option value="de">🇩🇪 DE • Deutsch</option>
+            <option value="it">🇮🇹 IT • Italiano</option>
+            <option value="fr">🇫🇷 FR • Français</option>
+          </select>
+        </div>
+
+        <button id="btnOpenSlateEditor" class="px-3 py-2 rounded-xl bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-semibold text-amber-300 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+          </svg>
+          <span id="btnEditSlateText">Επεξεργασία Ματς</span>
+        </button>
+
+        <button id="btnCatchUpSync" class="px-3 py-2 rounded-xl bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-semibold text-slate-200 flex items-center gap-2 transition cursor-pointer">
+          <svg id="syncIcon" class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          <span id="btnSyncTextDesktop" class="hidden sm:inline">Python Συγχρονισμός</span>
+          <span id="btnSyncTextMobile" class="sm:hidden">Sync</span>
+        </button>
+
+        <label class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-md shadow-blue-600/20 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <span id="btnImportJsonText">Εισαγωγή data.json</span>
+          <input id="fileJsonInput" type="file" accept=".json" class="hidden" />
+        </label>
+
+        <!-- Mobile Combo Drawer Trigger -->
+        <button id="btnMobileCombo" class="xl:hidden relative px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer">
+          <span id="btnMobileComboText">Συνδυασμός</span>
+          <span id="mobileComboBadge" class="px-1.5 py-0.2 rounded-full bg-black/30 text-[11px]">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 3-COLUMN WORKSPACE -->
+  <main class="max-w-[1600px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 p-3 sm:p-4">
+
+    <!-- LEFT COLUMN: DUAL NAVIGATION (TODAY'S SLATE vs ALL 30 TEAMS) & PLAYER ROSTER -->
+    <aside class="lg:col-span-4 xl:col-span-3 flex flex-col gap-3">
+      
+      <!-- MODE SWITCHER: TODAY'S GAMES vs ALL 30 TEAMS -->
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-2.5 shadow-xl">
+        <div class="grid grid-cols-2 gap-1.5 p-1 bg-bgBase rounded-xl border border-borderSubtle">
+          <button id="modeTodayBtn" class="py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <span id="modeTodayLabel">🔥 Σημερινά Ματς</span>
+            <span id="todayGamesCount" class="px-1.5 py-0.5 text-[10px] rounded-md bg-slate-800 text-slate-300 font-mono">0</span>
+          </button>
+          <button id="modeAllTeamsBtn" class="tab-active py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <span id="modeAllTeamsLabel">🏀 Όλες (30 Ομάδες)</span>
+          </button>
+        </div>
+
+        <!-- Global Player / Team Search -->
+        <div class="relative mt-2.5">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+          <input id="searchInput" type="text" placeholder="Αναζήτηση παίκτη ή ομάδας (π.χ. Jokic, BOS)..." class="w-full bg-bgBase border border-borderSubtle focus:border-blue-500 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-100 placeholder-slate-500 outline-none transition" />
+        </div>
+
+        <!-- Division Filter (Visible in All 30 Teams mode) -->
+        <div id="divisionFilterWrapper" class="mt-2 flex gap-1 overflow-x-auto pb-1">
+          <button data-div="ALL" id="divPillAll" class="div-pill px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Όλες (30)</button>
+          <button data-div="Atlantic" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Atlantic</button>
+          <button data-div="Central" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Central</button>
+          <button data-div="Southeast" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Southeast</button>
+          <button data-div="Northwest" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Northwest</button>
+          <button data-div="Pacific" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Pacific</button>
+          <button data-div="Southwest" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Southwest</button>
+        </div>
+      </div>
+
+      <!-- GAMES OR TEAMS SELECTOR LIST -->
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-3 shadow-xl">
+        <div class="flex items-center justify-between mb-2">
+          <span id="selectorSectionTitle" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Όλες οι Ομάδες NBA (30)</span>
+          <span id="selectorSubBadge" class="text-[11px] text-blue-400 font-medium">30 Ομάδες</span>
+        </div>
+        <div id="gamesOrTeamsContainer" class="max-h-[240px] overflow-y-auto space-y-1.5 pr-1">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+
+      <!-- TEAM ROSTER / PLAYERS LIST -->
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-3 shadow-xl flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h2 id="rosterTitle" class="text-xs font-extrabold uppercase tracking-wider text-white">Ρόστερ Ομάδας</h2>
+            <p id="rosterSubtitle" class="text-[11px] text-slate-400">Επίλεξε παίκτη για ανάλυση L5–L20</p>
+          </div>
+          <!-- Team Toggle when viewing a Today's Game -->
+          <div id="matchupTeamSwitch" class="hidden flex items-center gap-1 bg-bgBase p-1 rounded-lg border border-borderSubtle">
+            <!-- Dynamic Away / Home buttons -->
+          </div>
+        </div>
+        <div id="playersListContainer" class="space-y-1.5 max-h-[380px] overflow-y-auto pr-1">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- CENTER COLUMN: PLAYER PROP ANALYTICS, BAR CHART & GAME LOGS -->
+    <section class="lg:col-span-8 xl:col-span-6 flex flex-col gap-4">
+      
+      <!-- PLAYER HEADER CARD + HYPOTHETICAL OPPONENT SELECTOR -->
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div id="playerAvatar" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/30 to-indigo-600/30 border border-blue-500/40 flex items-center justify-center text-lg font-extrabold text-blue-300 shadow-inner">
+              NJ
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="playerName" class="text-xl font-extrabold text-white tracking-tight">Nikola Jokic</h2>
+                <span id="playerPosBadge" class="px-2 py-0.5 text-xs font-bold rounded-md bg-bgCard border border-borderSubtle text-slate-300">C • DEN</span>
+                <span id="playerStatusBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                  ⚪ ΡΕΠΟ ΣΗΜΕΡΑ
+                </span>
+              </div>
+              <p id="playerMetaLine" class="text-xs text-slate-400 mt-1">
+                Τελευταίο ματς: <span class="text-slate-200 font-semibold">vs LAC (W 121-114)</span> • Μ.Ο. Λεπτών: <span class="text-slate-200 font-semibold">36.4'</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Matchup / Hypothetical Opponent Selector -->
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-2.5 min-w-[215px]">
+            <label id="oppSelectLabel" for="opponentSelect" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              Αντίπαλος / Φίλτρο Άμυνας
+            </label>
+            <select id="opponentSelect" class="w-full bg-bgCard border border-borderSubtle rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white outline-none focus:border-blue-500 cursor-pointer">
+              <!-- Populated with all 30 teams + Def Rank -->
+            </select>
+            <div id="oppDefSummary" class="mt-1.5 flex items-center justify-between text-[11px]">
+              <span class="text-slate-400">Άμυνα vs Θέση:</span>
+              <span class="font-mono font-bold text-emerald-400">#24 (Ευνοϊκό)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- STAT CATEGORY PILLS (PTS, REB, AST, PRA, 3PM, STL+BLK) -->
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-4 pt-4 border-t border-borderSubtle" id="statCategoryTabs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- INTERACTIVE HIT-RATE BAR CHART & LINE CONTROLS -->
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <!-- Window Selector (L5, L10, L15, L20) -->
+          <div class="flex items-center gap-1 bg-bgBase p-1 rounded-xl border border-borderSubtle">
+            <button data-win="5" class="win-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">L5</button>
+            <button data-win="10" class="win-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow transition cursor-pointer">L10</button>
+            <button data-win="15" class="win-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">L15</button>
+            <button id="winBtn20" data-win="20" class="win-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">L20 (Σεζόν)</button>
+          </div>
+
+          <!-- Line Adjuster + Over/Under + ADD TO COMBO BUTTON -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Over / Under Toggle -->
+            <div class="flex items-center bg-bgBase p-1 rounded-xl border border-borderSubtle">
+              <button id="btnSideOver" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-600 text-white transition cursor-pointer">OVER</button>
+              <button id="btnSideUnder" class="px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition cursor-pointer">UNDER</button>
+            </div>
+
+            <!-- Line Stepper -->
+            <div class="flex items-center gap-1 bg-bgBase px-2 py-1 rounded-xl border border-borderSubtle">
+              <button id="btnLineMinus" class="w-7 h-7 rounded-lg bg-bgCard hover:bg-bgHover text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer">-</button>
+              <div class="px-2 text-center">
+                <span id="lineLabelTag" class="block text-[9px] uppercase text-slate-400 font-bold leading-none">Όριο</span>
+                <span id="currentLineDisplay" class="font-mono text-sm font-extrabold text-amber-400">27.5</span>
+              </div>
+              <button id="btnLinePlus" class="w-7 h-7 rounded-lg bg-bgCard hover:bg-bgHover text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer">+</button>
+            </div>
+
+            <!-- Add to Multi-Leg Combo Builder -->
+            <button id="btnAddToCombo" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs font-extrabold text-white shadow-lg shadow-emerald-600/20 flex items-center gap-1.5 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              <span id="btnAddToComboText">Προσθήκη στο Combo</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI SUMMARY STRIP -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-3">
+            <span id="kpiLabelHitRate" class="text-[11px] text-slate-400 font-medium">Ποσοστό Επιτυχίας</span>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="kpiHitPct" class="font-mono text-xl font-extrabold text-emerald-400">80%</span>
+              <span id="kpiHitFraction" class="font-mono text-xs text-slate-400">(8/10)</span>
+            </div>
+          </div>
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-3">
+            <span id="kpiLabelAvg" class="text-[11px] text-slate-400 font-medium">Μέσος Όρος</span>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="kpiAvgVal" class="font-mono text-xl font-extrabold text-white">30.4</span>
+              <span id="kpiDiffLine" class="font-mono text-xs font-semibold text-emerald-400">+2.9 vs Όριο</span>
+            </div>
+          </div>
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-3">
+            <span id="kpiLabelFairOdds" class="text-[11px] text-slate-400 font-medium">Δίκαιη Απόδοση</span>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="kpiFairOdds" class="font-mono text-xl font-extrabold text-blue-400">@1.25</span>
+              <span id="kpiNoVigTag" class="text-[11px] text-slate-500">Καθαρή</span>
+            </div>
+          </div>
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-3">
+            <span id="kpiLabelLastGame" class="text-[11px] text-slate-400 font-medium">Τελευταίο Ματς (G1)</span>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="kpiLastGame" class="font-mono text-xl font-extrabold text-emerald-400">34</span>
+              <span id="kpiLastGameOpp" class="text-[11px] text-slate-400">vs LAC</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- VISUAL BAR CHART WITH THRESHOLD LINE -->
+        <div class="relative bg-bgBase border border-borderSubtle rounded-xl p-4 pt-7">
+          <div id="chartContainer" class="relative h-56 flex items-end justify-between gap-1.5 sm:gap-2 pt-4 select-none">
+            <!-- Bars + Dashed Line injected via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- RECENT GAME LOGS TABLE -->
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="gameLogsTitle" class="text-xs font-extrabold uppercase tracking-wider text-white">Πρόσφατα Παιχνίδια</h3>
+          <span id="gameLogsSubtitle" class="text-[11px] text-slate-400">G1 = Πιο πρόσφατο παιχνίδι</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-borderSubtle text-[11px] font-bold uppercase text-slate-400">
+                <th id="thDate" class="py-2 px-2">Ημ/νία</th>
+                <th id="thOpponent" class="py-2 px-2">Αντίπαλος</th>
+                <th class="py-2 px-2 text-center">MIN</th>
+                <th class="py-2 px-2 text-center">PTS</th>
+                <th class="py-2 px-2 text-center">REB</th>
+                <th class="py-2 px-2 text-center">AST</th>
+                <th class="py-2 px-2 text-center">PRA</th>
+                <th class="py-2 px-2 text-center">3PM</th>
+                <th id="thResult" class="py-2 px-2 text-right">Αποτέλεσμα</th>
+              </tr>
+            </thead>
+            <tbody id="gameLogsTableBody" class="divide-y divide-borderSubtle/60 text-xs font-mono">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT COLUMN: MULTI-LEG COMBO BUILDER & JOINT PROBABILITY ENGINE -->
+    <aside id="comboDrawerPanel" class="hidden xl:flex xl:col-span-3 flex-col gap-3">
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-4 shadow-2xl sticky top-[72px] flex flex-col gap-3">
+        
+        <!-- Combo Builder Header -->
+        <div class="flex items-center justify-between border-b border-borderSubtle pb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-extrabold text-xs">
+              ⚡
+            </div>
+            <div>
+              <h2 id="comboBuilderTitle" class="text-sm font-extrabold text-white">Δημιουργός Combo</h2>
+              <p id="comboBuilderSubtitle" class="text-[11px] text-slate-400">Συνδυασμός Παικτών & Συσχέτιση</p>
+            </div>
+          </div>
+          <button id="btnClearCombo" class="text-[11px] font-semibold text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg hover:bg-rose-500/10 transition cursor-pointer">
+            Καθαρισμός
+          </button>
+        </div>
+
+        <!-- Quick Preset Suggestion for Active Team -->
+        <div class="bg-bgBase border border-borderSubtle rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div class="text-[11px]">
+            <span id="quickComboLabel" class="text-slate-400 block">Γρήγορο Combo Ομάδας:</span>
+            <span id="presetTeamLabel" class="font-bold text-blue-400">Top 2 Παίκτες DEN</span>
+          </div>
+          <button id="btnAutoTeamCombo" class="px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-[11px] font-bold text-blue-300 transition cursor-pointer">
+            + Αυτόματο
+          </button>
+        </div>
+
+        <!-- Selected Legs List -->
+        <div id="comboLegsContainer" class="space-y-2 max-h-[310px] overflow-y-auto pr-1">
+          <!-- Legs injected via JS -->
+        </div>
+
+        <!-- COMBINED PROBABILITY & FAIR ODDS CARD -->
+        <div class="bg-gradient-to-b from-bgCard to-bgBase border border-blue-500/30 rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span id="calcWindowLabel" class="text-xs font-bold text-slate-300">Παράθυρο Υπολογισμού:</span>
+            <span id="comboWindowLabel" class="px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-mono text-xs font-bold">L10 Ματς</span>
+          </div>
+
+          <!-- 1. Historical Joint Hit Rate -->
+          <div class="bg-bgBase/90 border border-borderSubtle rounded-xl p-2.5">
+            <div class="flex items-center justify-between">
+              <span id="jointHitRateTitle" class="text-[11px] font-semibold text-slate-400">Κοινή Επιτυχία (Όλα Μαζί)</span>
+              <span id="jointHitFraction" class="font-mono text-xs text-slate-300">0/10</span>
+            </div>
+            <div class="flex items-baseline justify-between mt-1">
+              <span id="jointHitPct" class="font-mono text-2xl font-extrabold text-emerald-400">—</span>
+              <span id="jointFairOdds" class="font-mono text-sm font-bold text-amber-400">Δίκαιη: —</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
+              <div id="jointProgressBar" class="h-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- 2. Independent Combined Probability -->
+          <div class="flex items-center justify-between text-xs px-1">
+            <span id="indepProbLabel" class="text-slate-400">Ανεξάρτητη Πιθανότητα (P₁×P₂...):</span>
+            <div class="font-mono font-bold text-slate-200">
+              <span id="indepProbPct">—</span>
+              <span id="indepFairOdds" class="text-blue-400 ml-1">(@—)</span>
+            </div>
+          </div>
+
+          <!-- Copy Combo Slip Button -->
+          <button id="btnCopyCombo" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold text-white shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />
+            </svg>
+            <span id="btnCopyComboText">Αντιγραφή Δελτίου Combo</span>
+          </button>
+        </div>
+
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-bgCard border border-emerald-500/40 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-semibold">
+      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toastMessage">Ενημερώθηκε επιτυχώς!</span>
+    </div>
+  </div>
+
+  <!-- SLATE EDITOR MODAL -->
+  <div id="slateEditorModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-bgPanel border border-borderSubtle rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-borderSubtle pb-3">
+        <div>
+          <h3 id="slateModalTitle" class="text-base font-extrabold text-white">Διαχείριση Σημερινού Προγράμματος</h3>
+          <p id="slateModalSubtitle" class="text-xs text-slate-400">Μηδένισε τα ματς (όταν δεν έχει αγώνες) ή πρόσθεσε τα σημερινά παιχνίδια</p>
+        </div>
+        <button id="btnCloseSlateModal" class="w-8 h-8 rounded-lg bg-bgCard hover:bg-bgHover text-slate-300 flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <!-- Quick Actions: Clear to 0 or Retry Live Fetch -->
+      <div class="flex flex-wrap gap-2">
+        <button id="btnSetZeroGames" class="flex-1 py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-xs font-bold text-rose-300 transition cursor-pointer">
+          🗑️ Μηδενισμός (0 Ματς Σήμερα)
+        </button>
+        <button id="btnRetryLiveSchedule" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition cursor-pointer">
+          🔄 Ζωντανή Ανάκτηση Προγράμματος
+        </button>
+      </div>
+
+      <!-- Add Single Matchup Form -->
+      <div class="bg-bgBase border border-borderSubtle rounded-xl p-3 space-y-2.5">
+        <span id="addMatchupSectionLabel" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Προσθήκη Αγώνα (Εκτός @ Εντός)</span>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label id="awayTeamLabel" class="block text-[10px] text-slate-400 mb-1">Φιλοξενούμενος</label>
+            <select id="slateAwaySelect" class="w-full bg-bgCard border border-borderSubtle rounded-lg px-2 py-1.5 text-xs font-bold text-white outline-none"></select>
+          </div>
+          <div>
+            <label id="homeTeamLabel" class="block text-[10px] text-slate-400 mb-1">Γηπεδούχος</label>
+            <select id="slateHomeSelect" class="w-full bg-bgCard border border-borderSubtle rounded-lg px-2 py-1.5 text-xs font-bold text-white outline-none"></select>
+          </div>
+          <div>
+            <label id="gameTimeLabel" class="block text-[10px] text-slate-400 mb-1">Ώρα</label>
+            <input id="slateTimeInput" type="text" value="02:30" class="w-full bg-bgCard border border-borderSubtle rounded-lg px-2 py-1.5 text-xs font-mono font-bold text-white outline-none" />
+          </div>
+        </div>
+        <button id="btnAddMatchupToSlate" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold text-white transition cursor-pointer">
+          + Προσθήκη στο Πρόγραμμα
+        </button>
+      </div>
+
+      <!-- Current Slate List inside Modal -->
+      <div>
+        <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5"><span id="activeSlateListLabel">Ενεργά Ματς Σήμερα</span> (<span id="modalSlateCount">0</span>)</span>
+        <div id="modalSlateList" class="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CATCH-UP SYNC & PYTHON SCRIPT MODAL -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-bgPanel border border-borderSubtle rounded-2xl max-w-2xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-borderSubtle pb-3">
+        <div>
+          <h3 id="syncModalTitle" class="text-base font-extrabold text-white">Python Συγχρονισμός: Στατιστικά + Πρόγραμμα Ημέρας</h3>
+          <p id="syncModalSubtitle" class="text-xs text-slate-400">Τρέξε αυτό το script στον υπολογιστή σου για να δημιουργεί το data.json με τα πραγματικά σημερινά ματς</p>
+        </div>
+        <button id="btnCloseSyncModal" class="w-8 h-8 rounded-lg bg-bgCard hover:bg-bgHover text-slate-300 flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-bold text-slate-300">sync_nba_stats.py (data.json)</span>
+          <button id="btnCopyPython" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-[11px] font-bold text-white cursor-pointer">Αντιγραφή Κώδικα</button>
+        </div>
+        <pre id="pythonScriptCode" class="bg-bgBase border border-borderSubtle rounded-xl p-3 text-[11px] font-mono text-slate-300 overflow-x-auto max-h-64 leading-relaxed">import json
+from datetime import datetime, timedelta
+from nba_api.stats.endpoints import leaguegamelog, scoreboardv2
+from nba_api.stats.static import teams
+
+all_teams = {t['id']: t['abbreviation'] for t in teams.get_teams()}
+today_str = datetime.now().strftime('%Y-%m-%d')
+yesterday_str = (datetime.now() - timedelta(days=1)).strftime('%m/%d/%Y')
+
+# 1. Πραγματικό πρόγραμμα σήμερα (0 αν δεν έχει αγώνες)
+sb = scoreboardv2.ScoreboardV2(game_date=today_str)
+games_df = sb.get_data_frames()[0]
+todays_games = []
+for idx, row in games_df.iterrows():
+    away = all_teams.get(row['VISITOR_TEAM_ID'])
+    home = all_teams.get(row['HOME_TEAM_ID'])
+    if away and home:
+        todays_games.append({
+            "id": f"g{idx+1}",
+            "away": away,
+            "home": home,
+            "time": str(row.get('GAME_STATUS_TEXT', 'TBD'))
+        })
+
+# 2. Catch-up Boxscores μέχρι χθες
+log = leaguegamelog.LeagueGameLog(
+    season='2025-26',
+    player_or_team_abbreviation='P',
+    date_to_nullable=yesterday_str
+)
+df = log.get_data_frames()[0]
+
+players_by_team = {}
+for (team_abbr, player_name), grp in df.groupby(['TEAM_ABBREVIATION', 'PLAYER_NAME']):
+    grp = grp.sort_values('GAME_DATE', ascending=False).head(20)
+    logs = []
+    for i, (_, r) in enumerate(grp.iterrows()):
+        pts, reb, ast = int(r['PTS']), int(r['REB']), int(r['AST'])
+        matchup = str(r['MATCHUP'])
+        opp = matchup.split(' ')[-1]
+        logs.append({
+            "gameIdx": i + 1,
+            "date": str(r['GAME_DATE'])[5:].replace('-', '/'),
+            "opp": opp,
+            "isHome": 'vs.' in matchup,
+            "min": int(float(r['MIN'] or 0)),
+            "pts": pts, "reb": reb, "ast": ast,
+            "pra": pts + reb + ast,
+            "fg3": int(r['FG3M']),
+            "sb": int(r['STL']) + int(r['BLK']),
+            "result": str(r['WL'])
+        })
+    if logs:
+        n = len(logs)
+        players_by_team.setdefault(team_abbr, []).append({
+            "id": f"{team_abbr}_{player_name.replace(' ', '_')}",
+            "team": team_abbr, "name": player_name, "pos": "F",
+            "averages": {
+                "pts": round(sum(x['pts'] for x in logs)/n, 1),
+                "reb": round(sum(x['reb'] for x in logs)/n, 1),
+                "ast": round(sum(x['ast'] for x in logs)/n, 1),
+                "pra": round(sum(x['pra'] for x in logs)/n, 1),
+                "fg3": round(sum(x['fg3'] for x in logs)/n, 1),
+                "sb":  round(sum(x['sb'] for x in logs)/n, 1),
+            },
+            "logs": logs
+        })
+
+output = {"date": today_str, "todays_games": todays_games, "players": players_by_team}
+with open("data.json", "w", encoding="utf-8") as f:
+    json.dump(output, f, ensure_ascii=False, indent=2)
+print(f"Saved data.json -> Today games: {len(todays_games)}")</pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * PROPLAB NBA ENGINE — 5-LANGUAGE I18N + LIVE SCHEDULE + ALL 30 TEAMS
+     * ============================================================================
+     */
+
+    const STORAGE_KEY_SLATE = 'proplab_nba_custom_slate_v1';
+    const STORAGE_KEY_LANG = 'proplab_nba_lang_v1';
+
+    // COMPLETE 5-LANGUAGE TRANSLATION DICTIONARY (EL, EN, DE, IT, FR)
+    const TRANSLATIONS = {
+      el: {
+        headerSubtitle: 'Βάση 30 Ομάδων • Ζωντανό Πρόγραμμα • Μηχανή Συνδυασμών',
+        checkingSchedule: 'Έλεγχος προγράμματος...',
+        todayStatus: (date, count, src) => `Σήμερα (${date}): ${count} Ματς • ${src}`,
+        srcSaved: 'Αποθηκευμένο',
+        srcLive: 'Ζωντανό NBA',
+        srcOffline: 'Εκτός σύνδεσης',
+        srcManual: 'Χειροκίνητο',
+        srcZero: '0 Ματς Σήμερα',
+        btnEditSlate: 'Επεξεργασία Ματς',
+        btnSyncDesktop: 'Python Συγχρονισμός',
+        btnSyncMobile: 'Sync',
+        btnImportJson: 'Εισαγωγή data.json',
+        btnMobileCombo: 'Συνδυασμός',
+        modeToday: '🔥 Σημερινά Ματς',
+        modeAllTeams: '🏀 Όλες (30 Ομάδες)',
+        searchPlaceholder: 'Αναζήτηση παίκτη ή ομάδας (π.χ. Jokic, BOS)...',
+        divAll: 'Όλες (30)',
+        sectionTodayTitle: (date) => `Αποψινό Πρόγραμμα (${date})`,
+        sectionTodayBadge: (games, teams) => `${games} Ματς • ${teams} Ομάδες`,
+        sectionAllTitle: 'Όλες οι Ομάδες NBA (30)',
+        sectionAllBadgeZero: '0 Ματς Σήμερα • Πλήρες Ρόστερ',
+        sectionAllBadgeNormal: 'Περιλαμβάνει & Ομάδες με Ρεπό',
+        noGamesTodayTitle: 'Δεν υπάρχουν προγραμματισμένα ματς NBA σήμερα',
+        noGamesTodayDesc: 'Μπορείς να αναλύσεις κανονικά και τις <strong>30 ομάδες</strong> ή να προσθέσεις χειροκίνητα αγώνες.',
+        btnEmptyAllTeams: '🏀 Όλες (30 Ομάδες)',
+        btnEmptyAddGame: '+ Προσθήκη Ματς',
+        noMatchTodayMsg: 'Δεν βρέθηκε σημερινό ματς. Δοκίμασε την καρτέλα <strong>"Όλες (30 Ομάδες)"</strong>!',
+        badgeOffDay: '⚪ ΡΕΠΟ',
+        rosterDefaultTitle: 'Ρόστερ Ομάδας',
+        rosterDefaultSub: 'Επίλεξε παίκτη για ανάλυση L5–L20',
+        rosterSubPlays: (away, home, time) => `Παίζει σήμερα ${away} @ ${home} (${time})`,
+        rosterSubOffDay: 'Ρεπό Σήμερα • Διαθέσιμα Στατιστικά Αγώνων',
+        avgPrefix: 'Μ.Ο.',
+        statusPlaysToday: (opp, time) => `🟢 ΠΑΙΖΕΙ ΣΗΜΕΡΑ vs ${opp} (${time})`,
+        statusOffDay: '⚪ ΡΕΠΟ ΣΗΜΕΡΑ (Πλήρη Στατιστικά)',
+        playerMetaLine: (date, opp, res, min) => `Τελευταίο ματς: <span class="text-slate-200 font-semibold">${date} vs ${opp} (${res})</span> • Μ.Ο. Λεπτών: <span class="text-slate-200 font-semibold">${min}'</span>`,
+        oppSelectLabel: 'Αντίπαλος / Φίλτρο Άμυνας',
+        oppOptionText: (abbr, name, rank) => `vs ${abbr} — ${name} (Άμυνα #${rank})`,
+        oppDefPrefix: (pos) => `Άμυνα vs ${pos}:`,
+        defFavorable: (rank) => `#${rank} (Ευνοϊκό)`,
+        defAverage: (rank) => `#${rank} (Μέτρια Άμυνα)`,
+        defTough: (rank) => `#${rank} (Σκληρή Άμυνα)`,
+        stats: {
+          pts: 'Πόντοι',
+          reb: 'Ριμπάουντ',
+          ast: 'Ασίστ',
+          pra: 'Πόν+Ριμπ+Ασ',
+          fg3: 'Τρίποντα',
+          sb: 'Κλεψ.+Τάπες'
+        },
+        win20Label: 'L20 (Σεζόν)',
+        lineTag: 'Όριο',
+        chartLineBadge: (val) => `ΟΡΙΟ ${val}`,
+        btnAddToCombo: 'Προσθήκη στο Combo',
+        kpiHitRate: 'Ποσοστό Επιτυχίας',
+        kpiAvg: 'Μέσος Όρος',
+        kpiVsLine: (diff) => `${diff} vs Όριο`,
+        kpiFairOdds: 'Δίκαιη Απόδοση',
+        kpiNoVig: 'Καθαρή',
+        kpiLastGame: 'Τελευταίο Ματς (G1)',
+        gameLogsTitle: 'Πρόσφατα Παιχνίδια',
+        gameLogsSubtitle: 'G1 = Πιο πρόσφατο παιχνίδι',
+        thDate: 'Ημ/νία',
+        thOpponent: 'Αντίπαλος',
+        thResult: 'Αποτέλεσμα',
+        comboTitle: 'Δημιουργός Combo',
+        comboSubtitle: 'Συνδυασμός Παικτών & Συσχέτιση',
+        btnClearCombo: 'Καθαρισμός',
+        quickComboLabel: 'Γρήγορο Combo Ομάδας:',
+        presetTeamText: (team) => `Top 2 Παίκτες ${team}`,
+        btnAutoCombo: '+ Αυτόματο',
+        emptyComboTitle: 'Κανένα επιλεγμένο σκέλος ακόμα',
+        emptyComboDesc: 'Πάτησε <strong>"Προσθήκη στο Combo"</strong> σε 2 ή περισσότερους παίκτες για να δεις την κοινή πιθανότητα επιτυχίας.',
+        calcWindowLabel: 'Παράθυρο Υπολογισμού:',
+        comboWindowBadge: (w) => `L${w} Ματς`,
+        jointHitRateTitle: 'Κοινή Επιτυχία (Όλα Μαζί)',
+        jointFractionText: (hits, w) => `${hits}/${w} Κοινά Ματς`,
+        jointFairPrefix: (odds) => `Δίκαιη: ${odds}`,
+        indepProbLabel: 'Ανεξάρτητη Πιθανότητα (P₁×P₂...):',
+        btnCopyCombo: 'Αντιγραφή Δελτίου Combo',
+        slateModalTitle: 'Διαχείριση Σημερινού Προγράμματος',
+        slateModalSubtitle: 'Μηδένισε τα ματς (όταν δεν έχει αγώνες) ή πρόσθεσε τα σημερινά παιχνίδια',
+        btnSetZeroGames: '🗑️ Μηδενισμός (0 Ματς Σήμερα)',
+        btnRetryLive: '🔄 Ζωντανή Ανάκτηση Προγράμματος',
+        addMatchupLabel: 'Προσθήκη Αγώνα (Εκτός @ Εντός)',
+        awayTeamLabel: 'Φιλοξενούμενος',
+        homeTeamLabel: 'Γηπεδούχος',
+        gameTimeLabel: 'Ώρα',
+        btnAddMatchup: '+ Προσθήκη στο Πρόγραμμα',
+        activeSlateListLabel: 'Ενεργά Ματς Σήμερα',
+        modalEmptySlate: '0 αγώνες ενεργοί για σήμερα.',
+        syncModalTitle: 'Python Συγχρονισμός: Στατιστικά + Πρόγραμμα Ημέρας',
+        syncModalSubtitle: 'Τρέξε αυτό το script στον υπολογιστή σου για να δημιουργεί το data.json με τα πραγματικά σημερινά ματς',
+        btnCopyPython: 'Αντιγραφή Κώδικα',
+        toastUpdatedLeg: (p, side, line, stat) => `Ενημερώθηκε: ${p} ${side} ${line} ${stat}`,
+        toastAddedLeg: (p, side, line, stat) => `Προστέθηκε: ${p} ${side} ${line} ${stat}`,
+        toastAutoCombo: (team) => `Δημιουργήθηκε 2-Leg Combo για ${team}!`,
+        toastClearedCombo: 'Το Combo καθαρίστηκε.',
+        toastEmptyCopy: 'Πρόσθεσε πρώτα τουλάχιστον 1 επιλογή στο Combo!',
+        toastCopiedSlip: 'Το δελτίο Combo αντιγράφηκε στο πρόχειρο!',
+        toastRemovedGame: 'Ο αγώνας αφαιρέθηκε.',
+        toastZeroGames: 'Το πρόγραμμα μηδενίστηκε σε 0 ματς.',
+        toastLiveDone: (c) => `Ο ζωντανός έλεγχος ολοκληρώθηκε (${c} ματς).`,
+        toastDiffTeams: 'Επίλεξε διαφορετικές ομάδες!',
+        toastAddedGame: (a, h) => `Προστέθηκε: ${a} @ ${h}`,
+        toastCopiedPython: 'Ο κώδικας Python αντιγράφηκε!',
+        toastImportedJson: (f) => `Εισήχθη επιτυχώς το ${f}!`,
+        toastJsonError: 'Σφάλμα ανάγνωσης αρχείου JSON.',
+        slipHeader: (count) => `🏀 PropLab NBA Combo (${count} Επιλογές)`,
+        slipFooter: (w, pct, fair) => `📊 Κοινή Επιτυχία (L${w}): ${pct} | ${fair}`
+      },
+      en: {
+        headerSubtitle: 'All-30 Teams Database • Live Slate Sync • Joint Combo Engine',
+        checkingSchedule: 'Checking schedule...',
+        todayStatus: (date, count, src) => `Today (${date}): ${count} Games • ${src}`,
+        srcSaved: 'Saved Slate',
+        srcLive: 'Live NBA Feed',
+        srcOffline: 'Offline',
+        srcManual: 'Manual Slate',
+        srcZero: '0 Games Today',
+        btnEditSlate: 'Edit Slate',
+        btnSyncDesktop: 'Python Sync Script',
+        btnSyncMobile: 'Sync',
+        btnImportJson: 'Import data.json',
+        btnMobileCombo: 'Combo',
+        modeToday: "🔥 Today's Games",
+        modeAllTeams: '🏀 All (30 Teams)',
+        searchPlaceholder: 'Search player or team (e.g. Jokic, BOS)...',
+        divAll: 'All (30)',
+        sectionTodayTitle: (date) => `Tonight's Slate (${date})`,
+        sectionTodayBadge: (games, teams) => `${games} Games • ${teams} Teams`,
+        sectionAllTitle: 'All NBA Teams (30)',
+        sectionAllBadgeZero: '0 Games Today • Full Rosters',
+        sectionAllBadgeNormal: 'Includes Off-Day Teams',
+        noGamesTodayTitle: 'No NBA games scheduled today',
+        noGamesTodayDesc: 'You can still analyze all <strong>30 teams</strong> or add matchups manually.',
+        btnEmptyAllTeams: '🏀 All (30 Teams)',
+        btnEmptyAddGame: '+ Add Game',
+        noMatchTodayMsg: 'No game found today. Try the <strong>"All (30 Teams)"</strong> tab!',
+        badgeOffDay: '⚪ OFF DAY',
+        rosterDefaultTitle: 'Team Roster',
+        rosterDefaultSub: 'Select a player for L5–L20 analysis',
+        rosterSubPlays: (away, home, time) => `Plays today ${away} @ ${home} (${time})`,
+        rosterSubOffDay: 'Off Day Today • Full Game Logs Active',
+        avgPrefix: 'Avg',
+        statusPlaysToday: (opp, time) => `🟢 PLAYS TODAY vs ${opp} (${time})`,
+        statusOffDay: '⚪ OFF DAY TODAY (Full Stats Active)',
+        playerMetaLine: (date, opp, res, min) => `Last game: <span class="text-slate-200 font-semibold">${date} vs ${opp} (${res})</span> • Avg Min: <span class="text-slate-200 font-semibold">${min}'</span>`,
+        oppSelectLabel: 'Opponent / Defense Filter',
+        oppOptionText: (abbr, name, rank) => `vs ${abbr} — ${name} (Def #${rank})`,
+        oppDefPrefix: (pos) => `Opp Def vs ${pos}:`,
+        defFavorable: (rank) => `#${rank} (Favorable)`,
+        defAverage: (rank) => `#${rank} (Average Def)`,
+        defTough: (rank) => `#${rank} (Tough Def)`,
+        stats: {
+          pts: 'Points',
+          reb: 'Rebounds',
+          ast: 'Assists',
+          pra: 'Pts+Reb+Ast',
+          fg3: '3-Pointers',
+          sb: 'Stl+Blk'
+        },
+        win20Label: 'L20 (Season)',
+        lineTag: 'Line',
+        chartLineBadge: (val) => `LINE ${val}`,
+        btnAddToCombo: 'Add to Combo',
+        kpiHitRate: 'Hit Rate',
+        kpiAvg: 'Average',
+        kpiVsLine: (diff) => `${diff} vs Line`,
+        kpiFairOdds: 'Fair Odds',
+        kpiNoVig: 'No-Vig',
+        kpiLastGame: 'Last Game (G1)',
+        gameLogsTitle: 'Recent Game Logs',
+        gameLogsSubtitle: 'G1 = Most recent game',
+        thDate: 'Date',
+        thOpponent: 'Opponent',
+        thResult: 'Result',
+        comboTitle: 'Combo Builder',
+        comboSubtitle: 'Multi-Player & SGP Correlation',
+        btnClearCombo: 'Clear',
+        quickComboLabel: 'Quick Team Combo:',
+        presetTeamText: (team) => `Top 2 Players ${team}`,
+        btnAutoCombo: '+ Auto Build',
+        emptyComboTitle: 'No legs selected yet',
+        emptyComboDesc: 'Click <strong>"Add to Combo"</strong> on 2 or more players to calculate their Joint Hit Rate.',
+        calcWindowLabel: 'Calculation Window:',
+        comboWindowBadge: (w) => `L${w} Games`,
+        jointHitRateTitle: 'Joint Hit Rate (All Hit Together)',
+        jointFractionText: (hits, w) => `${hits}/${w} Joint Games`,
+        jointFairPrefix: (odds) => `Fair: ${odds}`,
+        indepProbLabel: 'Independent Probability (P₁×P₂...):',
+        btnCopyCombo: 'Copy Combo Slip',
+        slateModalTitle: "Manage Today's Slate",
+        slateModalSubtitle: 'Reset to 0 games on off-days or add custom matchups',
+        btnSetZeroGames: '🗑️ Reset (0 Games Today)',
+        btnRetryLive: '🔄 Live Fetch NBA Schedule',
+        addMatchupLabel: 'Add Matchup (Away @ Home)',
+        awayTeamLabel: 'Away Team',
+        homeTeamLabel: 'Home Team',
+        gameTimeLabel: 'Time',
+        btnAddMatchup: '+ Add to Slate',
+        activeSlateListLabel: 'Active Games Today',
+        modalEmptySlate: '0 active games today.',
+        syncModalTitle: 'Python Auto-Sync: Boxscores + Daily Schedule',
+        syncModalSubtitle: 'Run this script locally to export data.json with real daily matchups',
+        btnCopyPython: 'Copy Code',
+        toastUpdatedLeg: (p, side, line, stat) => `Updated: ${p} ${side} ${line} ${stat}`,
+        toastAddedLeg: (p, side, line, stat) => `Added to Combo: ${p} ${side} ${line} ${stat}`,
+        toastAutoCombo: (team) => `Built 2-Leg Combo for ${team}!`,
+        toastClearedCombo: 'Combo Builder cleared.',
+        toastEmptyCopy: 'Add at least 1 leg to the Combo first!',
+        toastCopiedSlip: 'Combo Slip copied to clipboard!',
+        toastRemovedGame: 'Matchup removed.',
+        toastZeroGames: 'Slate reset to 0 games.',
+        toastLiveDone: (c) => `Live check completed (${c} games).`,
+        toastDiffTeams: 'Please select two different teams!',
+        toastAddedGame: (a, h) => `Added: ${a} @ ${h}`,
+        toastCopiedPython: 'Python Sync Script copied!',
+        toastImportedJson: (f) => `Successfully imported ${f}!`,
+        toastJsonError: 'Error parsing JSON file.',
+        slipHeader: (count) => `🏀 PropLab NBA Combo (${count} Legs)`,
+        slipFooter: (w, pct, fair) => `📊 Joint Hit Rate (L${w}): ${pct} | ${fair}`
+      },
+      de: {
+        headerSubtitle: 'Alle 30 Teams • Live-Spielplan • Kombi-Wahrscheinlichkeits-Engine',
+        checkingSchedule: 'Spielplan wird geprüft...',
+        todayStatus: (date, count, src) => `Heute (${date}): ${count} Spiele • ${src}`,
+        srcSaved: 'Gespeichert',
+        srcLive: 'Live NBA Feed',
+        srcOffline: 'Offline',
+        srcManual: 'Manuell',
+        srcZero: '0 Spiele Heute',
+        btnEditSlate: 'Spiele bearbeiten',
+        btnSyncDesktop: 'Python-Sync',
+        btnSyncMobile: 'Sync',
+        btnImportJson: 'data.json importieren',
+        btnMobileCombo: 'Kombi',
+        modeToday: '🔥 Heutige Spiele',
+        modeAllTeams: '🏀 Alle (30 Teams)',
+        searchPlaceholder: 'Spieler oder Team suchen (z.B. Jokic, BOS)...',
+        divAll: 'Alle (30)',
+        sectionTodayTitle: (date) => `Heutiger Spielplan (${date})`,
+        sectionTodayBadge: (games, teams) => `${games} Spiele • ${teams} Teams`,
+        sectionAllTitle: 'Alle NBA-Teams (30)',
+        sectionAllBadgeZero: '0 Spiele Heute • Alle Kader',
+        sectionAllBadgeNormal: 'Inklusive spielfreier Teams',
+        noGamesTodayTitle: 'Heute finden keine NBA-Spiele statt',
+        noGamesTodayDesc: 'Du kannst weiterhin alle <strong>30 Teams</strong> analysieren oder Spiele manuell hinzufügen.',
+        btnEmptyAllTeams: '🏀 Alle (30 Teams)',
+        btnEmptyAddGame: '+ Spiel hinzufügen',
+        noMatchTodayMsg: 'Kein Spiel heute gefunden. Nutze den Tab <strong>"Alle (30 Teams)"</strong>!',
+        badgeOffDay: '⚪ SPIELFREI',
+        rosterDefaultTitle: 'Team-Kader',
+        rosterDefaultSub: 'Spieler für L5–L20-Analyse auswählen',
+        rosterSubPlays: (away, home, time) => `Spielt heute ${away} @ ${home} (${time})`,
+        rosterSubOffDay: 'Heute spielfrei • Volle Spielhistorie aktiv',
+        avgPrefix: 'Ø',
+        statusPlaysToday: (opp, time) => `🟢 SPIELT HEUTE vs ${opp} (${time})`,
+        statusOffDay: '⚪ HEUTE SPIELFREI (Volle Daten)',
+        playerMetaLine: (date, opp, res, min) => `Letztes Spiel: <span class="text-slate-200 font-semibold">${date} vs ${opp} (${res})</span> • Ø Min: <span class="text-slate-200 font-semibold">${min}'</span>`,
+        oppSelectLabel: 'Gegner / Defensiv-Filter',
+        oppOptionText: (abbr, name, rank) => `vs ${abbr} — ${name} (Def #${rank})`,
+        oppDefPrefix: (pos) => `Def vs ${pos}:`,
+        defFavorable: (rank) => `#${rank} (Günstig)`,
+        defAverage: (rank) => `#${rank} (Durchschnitt)`,
+        defTough: (rank) => `#${rank} (Starke Def)`,
+        stats: {
+          pts: 'Punkte',
+          reb: 'Rebounds',
+          ast: 'Assists',
+          pra: 'Pkt+Reb+Ast',
+          fg3: 'Dreier',
+          sb: 'Stl+Blk'
+        },
+        win20Label: 'L20 (Saison)',
+        lineTag: 'Linie',
+        chartLineBadge: (val) => `LINIE ${val}`,
+        btnAddToCombo: 'Zur Kombi',
+        kpiHitRate: 'Trefferquote',
+        kpiAvg: 'Durchschnitt',
+        kpiVsLine: (diff) => `${diff} vs Linie`,
+        kpiFairOdds: 'Faire Quote',
+        kpiNoVig: 'Ohne Marge',
+        kpiLastGame: 'Letztes Spiel (G1)',
+        gameLogsTitle: 'Letzte Spiele',
+        gameLogsSubtitle: 'G1 = Neuestes Spiel',
+        thDate: 'Datum',
+        thOpponent: 'Gegner',
+        thResult: 'Ergebnis',
+        comboTitle: 'Kombi-Builder',
+        comboSubtitle: 'Multi-Spieler & Korrelation',
+        btnClearCombo: 'Leeren',
+        quickComboLabel: 'Schnell-Kombi Team:',
+        presetTeamText: (team) => `Top 2 Spieler ${team}`,
+        btnAutoCombo: '+ Auto-Kombi',
+        emptyComboTitle: 'Noch keine Auswahl getroffen',
+        emptyComboDesc: 'Klicke bei 2 oder mehr Spielern auf <strong>"Zur Kombi"</strong>, um die gemeinsame Trefferquote zu berechnen.',
+        calcWindowLabel: 'Berechnungszeitraum:',
+        comboWindowBadge: (w) => `L${w} Spiele`,
+        jointHitRateTitle: 'Gemeinsame Trefferquote',
+        jointFractionText: (hits, w) => `${hits}/${w} Gemeinsame Spiele`,
+        jointFairPrefix: (odds) => `Fair: ${odds}`,
+        indepProbLabel: 'Unabhängige Wahrscheinlichkeit:',
+        btnCopyCombo: 'Kombi-Schein kopieren',
+        slateModalTitle: 'Heutigen Spielplan verwalten',
+        slateModalSubtitle: 'Auf 0 Spiele zurücksetzen oder Begegnungen manuell hinzufügen',
+        btnSetZeroGames: '🗑️ Zurücksetzen (0 Spiele)',
+        btnRetryLive: '🔄 Live-Spielplan abrufen',
+        addMatchupLabel: 'Spiel hinzufügen (Auswärts @ Heim)',
+        awayTeamLabel: 'Auswärtsteam',
+        homeTeamLabel: 'Heimteam',
+        gameTimeLabel: 'Uhrzeit',
+        btnAddMatchup: '+ Zum Spielplan hinzufügen',
+        activeSlateListLabel: 'Aktive Spiele Heute',
+        modalEmptySlate: '0 aktive Spiele heute.',
+        syncModalTitle: 'Python Auto-Sync: Boxscores + Tagesplan',
+        syncModalSubtitle: 'Führe dieses Skript lokal aus, um data.json mit echten Spielen zu erstellen',
+        btnCopyPython: 'Code kopieren',
+        toastUpdatedLeg: (p, side, line, stat) => `Aktualisiert: ${p} ${side} ${line} ${stat}`,
+        toastAddedLeg: (p, side, line, stat) => `Hinzugefügt: ${p} ${side} ${line} ${stat}`,
+        toastAutoCombo: (team) => `2er-Kombi für ${team} erstellt!`,
+        toastClearedCombo: 'Kombi-Builder geleert.',
+        toastEmptyCopy: 'Füge zuerst mindestens 1 Auswahl hinzu!',
+        toastCopiedSlip: 'Kombi-Schein in die Zwischenablage kopiert!',
+        toastRemovedGame: 'Spiel entfernt.',
+        toastZeroGames: 'Spielplan auf 0 Spiele gesetzt.',
+        toastLiveDone: (c) => `Live-Prüfung abgeschlossen (${c} Spiele).`,
+        toastDiffTeams: 'Bitte zwei verschiedene Teams wählen!',
+        toastAddedGame: (a, h) => `Hinzugefügt: ${a} @ ${h}`,
+        toastCopiedPython: 'Python-Skript kopiert!',
+        toastImportedJson: (f) => `${f} erfolgreich importiert!`,
+        toastJsonError: 'Fehler beim Lesen der JSON-Datei.',
+        slipHeader: (count) => `🏀 PropLab NBA Kombi (${count} Tipps)`,
+        slipFooter: (w, pct, fair) => `📊 Gemeinsame Trefferquote (L${w}): ${pct} | ${fair}`
+      },
+      it: {
+        headerSubtitle: 'Database 30 Squadre • Calendario Live • Motore Combo',
+        checkingSchedule: 'Controllo calendario...',
+        todayStatus: (date, count, src) => `Oggi (${date}): ${count} Partite • ${src}`,
+        srcSaved: 'Salvato',
+        srcLive: 'Feed NBA Live',
+        srcOffline: 'Offline',
+        srcManual: 'Manuale',
+        srcZero: '0 Partite Oggi',
+        btnEditSlate: 'Modifica Partite',
+        btnSyncDesktop: 'Sincronizza Python',
+        btnSyncMobile: 'Sync',
+        btnImportJson: 'Importa data.json',
+        btnMobileCombo: 'Combo',
+        modeToday: '🔥 Partite di Oggi',
+        modeAllTeams: '🏀 Tutte (30 Squadre)',
+        searchPlaceholder: 'Cerca giocatore o squadra (es. Jokic, BOS)...',
+        divAll: 'Tutte (30)',
+        sectionTodayTitle: (date) => `Programma di Stasera (${date})`,
+        sectionTodayBadge: (games, teams) => `${games} Partite • ${teams} Squadre`,
+        sectionAllTitle: 'Tutte le Squadre NBA (30)',
+        sectionAllBadgeZero: '0 Partite Oggi • Roster Completi',
+        sectionAllBadgeNormal: 'Include squadre a riposo',
+        noGamesTodayTitle: 'Nessuna partita NBA in programma oggi',
+        noGamesTodayDesc: 'Puoi comunque analizzare tutte le <strong>30 squadre</strong> o aggiungere partite manualmente.',
+        btnEmptyAllTeams: '🏀 Tutte (30 Squadre)',
+        btnEmptyAddGame: '+ Aggiungi Partita',
+        noMatchTodayMsg: 'Nessuna partita trovata oggi. Prova la scheda <strong>"Tutte (30 Squadre)"</strong>!',
+        badgeOffDay: '⚪ RIPOSO',
+        rosterDefaultTitle: 'Roster Squadra',
+        rosterDefaultSub: 'Seleziona un giocatore per analisi L5–L20',
+        rosterSubPlays: (away, home, time) => `Gioca oggi ${away} @ ${home} (${time})`,
+        rosterSubOffDay: 'Riposo Oggi • Statistiche Complete Attive',
+        avgPrefix: 'Media',
+        statusPlaysToday: (opp, time) => `🟢 GIOCA OGGI vs ${opp} (${time})`,
+        statusOffDay: '⚪ RIPOSO OGGI (Statistiche Attive)',
+        playerMetaLine: (date, opp, res, min) => `Ultima partita: <span class="text-slate-200 font-semibold">${date} vs ${opp} (${res})</span> • Min Medi: <span class="text-slate-200 font-semibold">${min}'</span>`,
+        oppSelectLabel: 'Avversario / Filtro Difesa',
+        oppOptionText: (abbr, name, rank) => `vs ${abbr} — ${name} (Dif #${rank})`,
+        oppDefPrefix: (pos) => `Dif vs ${pos}:`,
+        defFavorable: (rank) => `#${rank} (Favorevole)`,
+        defAverage: (rank) => `#${rank} (Difesa Media)`,
+        defTough: (rank) => `#${rank} (Difesa Dura)`,
+        stats: {
+          pts: 'Punti',
+          reb: 'Rimbalzi',
+          ast: 'Assist',
+          pra: 'Pti+Rim+Ast',
+          fg3: 'Triple',
+          sb: 'Rub+Stop'
+        },
+        win20Label: 'L20 (Stagione)',
+        lineTag: 'Linea',
+        chartLineBadge: (val) => `LINEA ${val}`,
+        btnAddToCombo: 'Aggiungi a Combo',
+        kpiHitRate: 'Percentuale Hit',
+        kpiAvg: 'Media',
+        kpiVsLine: (diff) => `${diff} vs Linea`,
+        kpiFairOdds: 'Quota Equa',
+        kpiNoVig: 'Senza Aggio',
+        kpiLastGame: 'Ultima Partita (G1)',
+        gameLogsTitle: 'Ultime Partite',
+        gameLogsSubtitle: 'G1 = Partita più recente',
+        thDate: 'Data',
+        thOpponent: 'Avversario',
+        thResult: 'Risultato',
+        comboTitle: 'Costruttore Combo',
+        comboSubtitle: 'Multi-Giocatore & Correlazione',
+        btnClearCombo: 'Svuota',
+        quickComboLabel: 'Combo Rapida Squadra:',
+        presetTeamText: (team) => `Top 2 Giocatori ${team}`,
+        btnAutoCombo: '+ Auto Crea',
+        emptyComboTitle: 'Nessuna selezione ancora',
+        emptyComboDesc: 'Clicca <strong>"Aggiungi a Combo"</strong> su 2 o più giocatori per calcolare la probabilità congiunta.',
+        calcWindowLabel: 'Finestra di Calcolo:',
+        comboWindowBadge: (w) => `L${w} Partite`,
+        jointHitRateTitle: 'Successo Congiunto (Tutti Insieme)',
+        jointFractionText: (hits, w) => `${hits}/${w} Partite Comuni`,
+        jointFairPrefix: (odds) => `Equa: ${odds}`,
+        indepProbLabel: 'Probabilità Indipendente (P₁×P₂...):',
+        btnCopyCombo: 'Copia Schedina Combo',
+        slateModalTitle: 'Gestisci Programma di Oggi',
+        slateModalSubtitle: 'Azzera le partite nei giorni di riposo o aggiungi sfide manualmente',
+        btnSetZeroGames: '🗑️ Azzera (0 Partite Oggi)',
+        btnRetryLive: '🔄 Aggiorna Calendario Live',
+        addMatchupLabel: 'Aggiungi Partita (Trasferta @ Casa)',
+        awayTeamLabel: 'Ospiti',
+        homeTeamLabel: 'Casa',
+        gameTimeLabel: 'Ora',
+        btnAddMatchup: '+ Aggiungi al Programma',
+        activeSlateListLabel: 'Partite Attive Oggi',
+        modalEmptySlate: '0 partite attive oggi.',
+        syncModalTitle: 'Sincronizzazione Python: Boxscore + Calendario',
+        syncModalSubtitle: 'Esegui questo script in locale per generare data.json con le partite reali di oggi',
+        btnCopyPython: 'Copia Codice',
+        toastUpdatedLeg: (p, side, line, stat) => `Aggiornato: ${p} ${side} ${line} ${stat}`,
+        toastAddedLeg: (p, side, line, stat) => `Aggiunto: ${p} ${side} ${line} ${stat}`,
+        toastAutoCombo: (team) => `Creata Combo a 2 selezioni per ${team}!`,
+        toastClearedCombo: 'Costruttore Combo svuotato.',
+        toastEmptyCopy: 'Aggiungi prima almeno 1 selezione alla Combo!',
+        toastCopiedSlip: 'Schedina Combo copiata negli appunti!',
+        toastRemovedGame: 'Partita rimossa.',
+        toastZeroGames: 'Programma azzerato a 0 partite.',
+        toastLiveDone: (c) => `Controllo live completato (${c} partite).`,
+        toastDiffTeams: 'Seleziona due squadre diverse!',
+        toastAddedGame: (a, h) => `Aggiunta: ${a} @ ${h}`,
+        toastCopiedPython: 'Script Python copiato!',
+        toastImportedJson: (f) => `${f} importato con successo!`,
+        toastJsonError: 'Errore nella lettura del file JSON.',
+        slipHeader: (count) => `🏀 PropLab NBA Combo (${count} Selezioni)`,
+        slipFooter: (w, pct, fair) => `📊 Successo Congiunto (L${w}): ${pct} | ${fair}`
+      },
+      fr: {
+        headerSubtitle: 'Base 30 Équipes • Programme Live • Moteur de Combinés',
+        checkingSchedule: 'Vérification du programme...',
+        todayStatus: (date, count, src) => `Aujourd'hui (${date}) : ${count} Matchs • ${src}`,
+        srcSaved: 'Enregistré',
+        srcLive: 'Flux NBA Live',
+        srcOffline: 'Hors ligne',
+        srcManual: 'Manuel',
+        srcZero: "0 Match Aujourd'hui",
+        btnEditSlate: 'Éditer Matchs',
+        btnSyncDesktop: 'Synchro Python',
+        btnSyncMobile: 'Sync',
+        btnImportJson: 'Importer data.json',
+        btnMobileCombo: 'Combiné',
+        modeToday: '🔥 Matchs du Jour',
+        modeAllTeams: '🏀 Toutes (30 Équipes)',
+        searchPlaceholder: 'Rechercher joueur ou équipe (ex. Jokic, BOS)...',
+        divAll: 'Toutes (30)',
+        sectionTodayTitle: (date) => `Programme du Soir (${date})`,
+        sectionTodayBadge: (games, teams) => `${games} Matchs • ${teams} Équipes`,
+        sectionAllTitle: 'Toutes les Équipes NBA (30)',
+        sectionAllBadgeZero: "0 Match Aujourd'hui • Effectifs Complets",
+        sectionAllBadgeNormal: 'Inclut les équipes au repos',
+        noGamesTodayTitle: "Aucun match NBA prévu aujourd'hui",
+        noGamesTodayDesc: 'Vous pouvez analyser les <strong>30 équipes</strong> ou ajouter des matchs manuellement.',
+        btnEmptyAllTeams: '🏀 Toutes (30 Équipes)',
+        btnEmptyAddGame: '+ Ajouter Match',
+        noMatchTodayMsg: 'Aucun match trouvé aujourd\'hui. Essayez l\'onglet <strong>"Toutes (30 Équipes)"</strong> !',
+        badgeOffDay: '⚪ REPOS',
+        rosterDefaultTitle: "Effectif de l'équipe",
+        rosterDefaultSub: 'Sélectionnez un joueur pour analyse L5–L20',
+        rosterSubPlays: (away, home, time) => `Joue aujourd'hui ${away} @ ${home} (${time})`,
+        rosterSubOffDay: "Repos Aujourd'hui • Historique Complet Actif",
+        avgPrefix: 'Moy',
+        statusPlaysToday: (opp, time) => `🟢 JOUE AUJOURD'HUI vs ${opp} (${time})`,
+        statusOffDay: "⚪ REPOS AUJOURD'HUI (Stats Actives)",
+        playerMetaLine: (date, opp, res, min) => `Dernier match : <span class="text-slate-200 font-semibold">${date} vs ${opp} (${res})</span> • Min Moy : <span class="text-slate-200 font-semibold">${min}'</span>`,
+        oppSelectLabel: 'Adversaire / Filtre Défense',
+        oppOptionText: (abbr, name, rank) => `vs ${abbr} — ${name} (Déf #${rank})`,
+        oppDefPrefix: (pos) => `Déf vs ${pos} :`,
+        defFavorable: (rank) => `#${rank} (Favorable)`,
+        defAverage: (rank) => `#${rank} (Défense Moyenne)`,
+        defTough: (rank) => `#${rank} (Défense Solide)`,
+        stats: {
+          pts: 'Points',
+          reb: 'Rebonds',
+          ast: 'Passes',
+          pra: 'Pts+Reb+Pas',
+          fg3: '3-Points',
+          sb: 'Int+Ctr'
+        },
+        win20Label: 'L20 (Saison)',
+        lineTag: 'Ligne',
+        chartLineBadge: (val) => `LIGNE ${val}`,
+        btnAddToCombo: 'Ajouter au Combiné',
+        kpiHitRate: 'Taux de Réussite',
+        kpiAvg: 'Moyenne',
+        kpiVsLine: (diff) => `${diff} vs Ligne`,
+        kpiFairOdds: 'Cote Juste',
+        kpiNoVig: 'Sans Marge',
+        kpiLastGame: 'Dernier Match (G1)',
+        gameLogsTitle: 'Derniers Matchs',
+        gameLogsSubtitle: 'G1 = Match le plus récent',
+        thDate: 'Date',
+        thOpponent: 'Adversaire',
+        thResult: 'Résultat',
+        comboTitle: 'Créateur de Combiné',
+        comboSubtitle: 'Multi-Joueurs & Corrélation',
+        btnClearCombo: 'Effacer',
+        quickComboLabel: 'Combiné Rapide Équipe :',
+        presetTeamText: (team) => `Top 2 Joueurs ${team}`,
+        btnAutoCombo: '+ Auto Créer',
+        emptyComboTitle: 'Aucune sélection pour le moment',
+        emptyComboDesc: 'Cliquez sur <strong>"Ajouter au Combiné"</strong> sur 2 joueurs ou plus pour calculer la probabilité conjointe.',
+        calcWindowLabel: 'Fenêtre de Calcul :',
+        comboWindowBadge: (w) => `L${w} Matchs`,
+        jointHitRateTitle: 'Réussite Conjointe (Tous Ensemble)',
+        jointFractionText: (hits, w) => `${hits}/${w} Matchs Communs`,
+        jointFairPrefix: (odds) => `Juste : ${odds}`,
+        indepProbLabel: 'Probabilité Indépendante (P₁×P₂...) :',
+        btnCopyCombo: 'Copier le Ticket Combiné',
+        slateModalTitle: 'Gérer le Programme du Jour',
+        slateModalSubtitle: 'Réinitialisez à 0 match les jours de repos ou ajoutez des affiches',
+        btnSetZeroGames: "🗑️ Réinitialiser (0 Match Aujourd'hui)",
+        btnRetryLive: '🔄 Actualiser Programme Live',
+        addMatchupLabel: 'Ajouter un Match (Extérieur @ Domicile)',
+        awayTeamLabel: 'Extérieur',
+        homeTeamLabel: 'Domicile',
+        gameTimeLabel: 'Heure',
+        btnAddMatchup: '+ Ajouter au Programme',
+        activeSlateListLabel: "Matchs Actifs Aujourd'hui",
+        modalEmptySlate: "0 match actif aujourd'hui.",
+        syncModalTitle: 'Synchro Python : Boxscores + Programme du Jour',
+        syncModalSubtitle: 'Exécutez ce script en local pour générer data.json avec les vrais matchs du jour',
+        btnCopyPython: 'Copier le Code',
+        toastUpdatedLeg: (p, side, line, stat) => `Mis à jour : ${p} ${side} ${line} ${stat}`,
+        toastAddedLeg: (p, side, line, stat) => `Ajouté : ${p} ${side} ${line} ${stat}`,
+        toastAutoCombo: (team) => `Combiné 2 sélections créé pour ${team} !`,
+        toastClearedCombo: 'Combiné effacé.',
+        toastEmptyCopy: 'Ajoutez au moins 1 sélection au combiné !',
+        toastCopiedSlip: 'Ticket combiné copié dans le presse-papiers !',
+        toastRemovedGame: 'Match supprimé.',
+        toastZeroGames: 'Programme réinitialisé à 0 match.',
+        toastLiveDone: (c) => `Vérification live terminée (${c} matchs).`,
+        toastDiffTeams: 'Veuillez choisir deux équipes différentes !',
+        toastAddedGame: (a, h) => `Ajouté : ${a} @ ${h}`,
+        toastCopiedPython: 'Script Python copié !',
+        toastImportedJson: (f) => `${f} importé avec succès !`,
+        toastJsonError: 'Erreur de lecture du fichier JSON.',
+        slipHeader: (count) => `🏀 PropLab NBA Combiné (${count} Sélections)`,
+        slipFooter: (w, pct, fair) => `📊 Réussite Conjointe (L${w}) : ${pct} | ${fair}`
+      }
+    };
+
+    // 1. ALL 30 NBA TEAMS METADATA
+    const ALL_30_TEAMS = [
+      // Atlantic
+      { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic', defRank: 3, oppDefPos: { PG: 4, SG: 5, SF: 2, PF: 6, C: 8 } },
+      { abbr: 'BKN', name: 'Brooklyn Nets', div: 'Atlantic', defRank: 22, oppDefPos: { PG: 24, SG: 20, SF: 19, PF: 25, C: 21 } },
+      { abbr: 'NYK', name: 'New York Knicks', div: 'Atlantic', defRank: 8, oppDefPos: { PG: 10, SG: 7, SF: 9, PF: 11, C: 6 } },
+      { abbr: 'PHI', name: 'Philadelphia 76ers', div: 'Atlantic', defRank: 14, oppDefPos: { PG: 15, SG: 12, SF: 16, PF: 14, C: 11 } },
+      { abbr: 'TOR', name: 'Toronto Raptors', div: 'Atlantic', defRank: 25, oppDefPos: { PG: 26, SG: 23, SF: 24, PF: 27, C: 22 } },
+      // Central
+      { abbr: 'CHI', name: 'Chicago Bulls', div: 'Central', defRank: 27, oppDefPos: { PG: 28, SG: 26, SF: 25, PF: 24, C: 29 } },
+      { abbr: 'CLE', name: 'Cleveland Cavaliers', div: 'Central', defRank: 2, oppDefPos: { PG: 3, SG: 4, SF: 5, PF: 2, C: 1 } },
+      { abbr: 'DET', name: 'Detroit Pistons', div: 'Central', defRank: 16, oppDefPos: { PG: 18, SG: 15, SF: 14, PF: 17, C: 13 } },
+      { abbr: 'IND', name: 'Indiana Pacers', div: 'Central', defRank: 24, oppDefPos: { PG: 25, SG: 27, SF: 22, PF: 23, C: 26 } },
+      { abbr: 'MIL', name: 'Milwaukee Bucks', div: 'Central', defRank: 13, oppDefPos: { PG: 17, SG: 14, SF: 12, PF: 9, C: 10 } },
+      // Southeast
+      { abbr: 'ATL', name: 'Atlanta Hawks', div: 'Southeast', defRank: 26, oppDefPos: { PG: 27, SG: 28, SF: 23, PF: 22, C: 25 } },
+      { abbr: 'CHA', name: 'Charlotte Hornets', div: 'Southeast', defRank: 23, oppDefPos: { PG: 21, SG: 24, SF: 26, PF: 20, C: 24 } },
+      { abbr: 'MIA', name: 'Miami Heat', div: 'Southeast', defRank: 7, oppDefPos: { PG: 9, SG: 8, SF: 6, PF: 10, C: 5 } },
+      { abbr: 'ORL', name: 'Orlando Magic', div: 'Southeast', defRank: 1, oppDefPos: { PG: 2, SG: 1, SF: 3, PF: 1, C: 4 } },
+      { abbr: 'WAS', name: 'Washington Wizards', div: 'Southeast', defRank: 30, oppDefPos: { PG: 30, SG: 29, SF: 30, PF: 29, C: 30 } },
+      // Northwest
+      { abbr: 'DEN', name: 'Denver Nuggets', div: 'Northwest', defRank: 15, oppDefPos: { PG: 16, SG: 18, SF: 13, PF: 12, C: 15 } },
+      { abbr: 'MIN', name: 'Minnesota Timberwolves', div: 'Northwest', defRank: 4, oppDefPos: { PG: 5, SG: 3, SF: 4, PF: 5, C: 2 } },
+      { abbr: 'OKC', name: 'Oklahoma City Thunder', div: 'Northwest', defRank: 1, oppDefPos: { PG: 1, SG: 2, SF: 1, PF: 3, C: 7 } },
+      { abbr: 'POR', name: 'Portland Trail Blazers', div: 'Northwest', defRank: 28, oppDefPos: { PG: 29, SG: 25, SF: 27, PF: 28, C: 27 } },
+      { abbr: 'UTA', name: 'Utah Jazz', div: 'Northwest', defRank: 29, oppDefPos: { PG: 23, SG: 30, SF: 28, PF: 30, C: 28 } },
+      // Pacific
+      { abbr: 'GSW', name: 'Golden State Warriors', div: 'Pacific', defRank: 9, oppDefPos: { PG: 8, SG: 10, SF: 11, PF: 8, C: 14 } },
+      { abbr: 'LAC', name: 'LA Clippers', div: 'Pacific', defRank: 10, oppDefPos: { PG: 11, SG: 9, SF: 8, PF: 13, C: 9 } },
+      { abbr: 'LAL', name: 'Los Angeles Lakers', div: 'Pacific', defRank: 20, oppDefPos: { PG: 22, SG: 19, SF: 20, PF: 18, C: 23 } },
+      { abbr: 'PHX', name: 'Phoenix Suns', div: 'Pacific', defRank: 17, oppDefPos: { PG: 14, SG: 16, SF: 18, PF: 19, C: 16 } },
+      { abbr: 'SAC', name: 'Sacramento Kings', div: 'Pacific', defRank: 18, oppDefPos: { PG: 19, SG: 17, SF: 17, PF: 16, C: 19 } },
+      // Southwest
+      { abbr: 'DAL', name: 'Dallas Mavericks', div: 'Southwest', defRank: 11, oppDefPos: { PG: 12, SG: 11, SF: 10, PF: 15, C: 12 } },
+      { abbr: 'HOU', name: 'Houston Rockets', div: 'Southwest', defRank: 5, oppDefPos: { PG: 6, SG: 6, SF: 7, PF: 4, C: 3 } },
+      { abbr: 'MEM', name: 'Memphis Grizzlies', div: 'Southwest', defRank: 12, oppDefPos: { PG: 13, SG: 13, SF: 15, PF: 7, C: 17 } },
+      { abbr: 'NOP', name: 'New Orleans Pelicans', div: 'Southwest', defRank: 21, oppDefPos: { PG: 20, SG: 21, SF: 21, PF: 21, C: 20 } },
+      { abbr: 'SAS', name: 'San Antonio Spurs', div: 'Southwest', defRank: 19, oppDefPos: { PG: 7, SG: 22, SF: 12, PF: 26, C: 18 } },
+    ];
+
+    // 2. ROSTERS FOR ALL 30 TEAMS
+    const TEAM_ROSTERS_SEED = {
+      DEN: [
+        { name: 'Nikola Jokic', pos: 'C', pts: 29.8, reb: 12.6, ast: 10.2, fg3: 1.9, sb: 2.3, min: 36.4 },
+        { name: 'Jamal Murray', pos: 'PG', pts: 20.6, reb: 4.1, ast: 6.3, fg3: 2.4, sb: 1.2, min: 34.8 },
+        { name: 'Michael Porter Jr.', pos: 'SF', pts: 18.4, reb: 7.1, ast: 2.3, fg3: 2.8, sb: 1.1, min: 33.5 },
+        { name: 'Aaron Gordon', pos: 'PF', pts: 14.8, reb: 6.5, ast: 3.4, fg3: 1.1, sb: 1.4, min: 31.2 },
+        { name: 'Christian Braun', pos: 'SG', pts: 13.5, reb: 4.9, ast: 2.1, fg3: 1.3, sb: 1.5, min: 30.8 },
+      ],
+      LAL: [
+        { name: 'Anthony Davis', pos: 'C', pts: 27.9, reb: 11.8, ast: 3.4, fg3: 0.8, sb: 3.3, min: 35.6 },
+        { name: 'LeBron James', pos: 'SF', pts: 23.4, reb: 7.9, ast: 9.1, fg3: 2.2, sb: 1.4, min: 35.1 },
+        { name: 'Austin Reaves', pos: 'SG', pts: 17.6, reb: 4.2, ast: 5.4, fg3: 2.3, sb: 1.1, min: 33.4 },
+        { name: 'D\'Angelo Russell', pos: 'PG', pts: 13.8, reb: 2.9, ast: 4.8, fg3: 2.1, sb: 0.9, min: 27.5 },
+        { name: 'Rui Hachimura', pos: 'PF', pts: 12.6, reb: 5.2, ast: 1.5, fg3: 1.4, sb: 0.8, min: 29.2 },
+      ],
+      BOS: [
+        { name: 'Jayson Tatum', pos: 'SF', pts: 28.4, reb: 8.6, ast: 5.7, fg3: 3.7, sb: 1.8, min: 36.2 },
+        { name: 'Jaylen Brown', pos: 'SG', pts: 24.6, reb: 6.1, ast: 4.4, fg3: 2.4, sb: 1.5, min: 35.0 },
+        { name: 'Derrick White', pos: 'PG', pts: 17.8, reb: 4.5, ast: 4.9, fg3: 3.5, sb: 2.1, min: 33.8 },
+        { name: 'Kristaps Porzingis', pos: 'C', pts: 19.5, reb: 7.2, ast: 1.9, fg3: 2.2, sb: 2.4, min: 29.4 },
+        { name: 'Jrue Holiday', pos: 'PG', pts: 12.4, reb: 4.6, ast: 4.1, fg3: 1.9, sb: 1.6, min: 31.0 },
+      ],
+      MIL: [
+        { name: 'Giannis Antetokounmpo', pos: 'PF', pts: 32.1, reb: 11.9, ast: 6.4, fg3: 0.4, sb: 2.2, min: 35.8 },
+        { name: 'Damian Lillard', pos: 'PG', pts: 25.8, reb: 4.4, ast: 7.5, fg3: 3.6, sb: 1.1, min: 35.5 },
+        { name: 'Bobby Portis', pos: 'C', pts: 13.7, reb: 7.8, ast: 1.4, fg3: 1.3, sb: 1.0, min: 25.4 },
+        { name: 'Brook Lopez', pos: 'C', pts: 11.9, reb: 5.1, ast: 1.6, fg3: 1.8, sb: 2.5, min: 30.2 },
+      ],
+      DAL: [
+        { name: 'Luka Doncic', pos: 'PG', pts: 29.5, reb: 8.4, ast: 8.6, fg3: 3.4, sb: 2.0, min: 36.7 },
+        { name: 'Kyrie Irving', pos: 'SG', pts: 24.3, reb: 4.6, ast: 5.3, fg3: 2.9, sb: 1.5, min: 35.2 },
+        { name: 'P.J. Washington', pos: 'PF', pts: 13.4, reb: 7.6, ast: 2.2, fg3: 1.6, sb: 1.9, min: 32.1 },
+        { name: 'Daniel Gafford', pos: 'C', pts: 12.1, reb: 6.5, ast: 1.2, fg3: 0.0, sb: 1.8, min: 22.8 },
+      ],
+      OKC: [
+        { name: 'Shai Gilgeous-Alexander', pos: 'PG', pts: 30.4, reb: 5.6, ast: 6.3, fg3: 2.1, sb: 2.9, min: 34.6 },
+        { name: 'Jalen Williams', pos: 'SF', pts: 21.4, reb: 6.1, ast: 5.2, fg3: 1.9, sb: 2.3, min: 32.9 },
+        { name: 'Chet Holmgren', pos: 'C', pts: 16.8, reb: 8.7, ast: 2.1, fg3: 1.6, sb: 3.1, min: 29.5 },
+        { name: 'Luguentz Dort', pos: 'SG', pts: 10.4, reb: 4.3, ast: 1.7, fg3: 2.2, sb: 1.4, min: 29.8 },
+      ],
+      PHX: [
+        { name: 'Kevin Durant', pos: 'PF', pts: 27.4, reb: 6.6, ast: 3.9, fg3: 2.5, sb: 2.1, min: 36.1 },
+        { name: 'Devin Booker', pos: 'SG', pts: 25.1, reb: 4.1, ast: 6.6, fg3: 2.6, sb: 1.3, min: 36.4 },
+        { name: 'Bradley Beal', pos: 'SG', pts: 17.8, reb: 4.0, ast: 3.7, fg3: 2.0, sb: 1.2, min: 32.5 },
+        { name: 'Jusuf Nurkic', pos: 'C', pts: 9.8, reb: 9.6, ast: 2.1, fg3: 0.4, sb: 1.5, min: 24.8 },
+      ],
+      GSW: [
+        { name: 'Stephen Curry', pos: 'PG', pts: 23.6, reb: 5.1, ast: 6.5, fg3: 4.4, sb: 1.3, min: 31.8 },
+        { name: 'Andrew Wiggins', pos: 'SF', pts: 16.9, reb: 4.5, ast: 2.3, fg3: 2.1, sb: 1.4, min: 29.4 },
+        { name: 'Jonathan Kuminga', pos: 'PF', pts: 15.8, reb: 4.8, ast: 2.0, fg3: 1.1, sb: 1.3, min: 25.6 },
+        { name: 'Draymond Green', pos: 'PF', pts: 8.9, reb: 6.2, ast: 5.8, fg3: 1.1, sb: 2.1, min: 28.2 },
+      ],
+      NYK: [
+        { name: 'Jalen Brunson', pos: 'PG', pts: 25.6, reb: 3.1, ast: 7.7, fg3: 2.7, sb: 0.9, min: 35.4 },
+        { name: 'Karl-Anthony Towns', pos: 'C', pts: 24.9, reb: 13.1, ast: 3.2, fg3: 2.4, sb: 1.7, min: 34.2 },
+        { name: 'OG Anunoby', pos: 'SF', pts: 17.2, reb: 5.1, ast: 2.1, fg3: 2.3, sb: 2.4, min: 36.0 },
+        { name: 'Mikal Bridges', pos: 'SG', pts: 16.8, reb: 3.6, ast: 3.3, fg3: 2.2, sb: 1.5, min: 37.5 },
+      ],
+      MIN: [
+        { name: 'Anthony Edwards', pos: 'SG', pts: 26.8, reb: 5.5, ast: 4.2, fg3: 4.1, sb: 1.8, min: 36.3 },
+        { name: 'Julius Randle', pos: 'PF', pts: 20.4, reb: 7.2, ast: 4.3, fg3: 1.7, sb: 0.9, min: 33.4 },
+        { name: 'Rudy Gobert', pos: 'C', pts: 11.2, reb: 11.4, ast: 1.7, fg3: 0.0, sb: 2.3, min: 32.8 },
+        { name: 'Naz Reid', pos: 'C', pts: 13.6, reb: 5.4, ast: 1.6, fg3: 2.1, sb: 1.4, min: 25.1 },
+      ],
+      CLE: [
+        { name: 'Donovan Mitchell', pos: 'SG', pts: 24.4, reb: 4.7, ast: 4.6, fg3: 3.6, sb: 1.8, min: 31.9 },
+        { name: 'Darius Garland', pos: 'PG', pts: 20.7, reb: 2.7, ast: 6.7, fg3: 2.9, sb: 1.2, min: 30.4 },
+        { name: 'Evan Mobley', pos: 'PF', pts: 18.3, reb: 9.1, ast: 2.9, fg3: 1.0, sb: 2.6, min: 30.8 },
+        { name: 'Jarrett Allen', pos: 'C', pts: 13.9, reb: 10.4, ast: 1.9, fg3: 0.0, sb: 1.9, min: 28.9 },
+      ],
+      MEM: [
+        { name: 'Ja Morant', pos: 'PG', pts: 22.4, reb: 4.7, ast: 8.3, fg3: 1.5, sb: 1.4, min: 30.2 },
+        { name: 'Jaren Jackson Jr.', pos: 'PF', pts: 22.1, reb: 6.1, ast: 1.8, fg3: 1.8, sb: 3.1, min: 29.4 },
+        { name: 'Desmond Bane', pos: 'SG', pts: 17.5, reb: 5.4, ast: 4.6, fg3: 2.3, sb: 1.4, min: 30.8 },
+        { name: 'Santi Aldama', pos: 'PF', pts: 13.1, reb: 7.2, ast: 2.8, fg3: 1.8, sb: 1.2, min: 27.1 },
+      ],
+      SAS: [
+        { name: 'Victor Wembanyama', pos: 'C', pts: 24.8, reb: 10.4, ast: 3.8, fg3: 3.1, sb: 4.9, min: 32.6 },
+        { name: 'Devin Vassell', pos: 'SG', pts: 16.9, reb: 3.6, ast: 3.1, fg3: 2.4, sb: 1.3, min: 29.8 },
+        { name: 'Chris Paul', pos: 'PG', pts: 10.2, reb: 4.1, ast: 8.4, fg3: 1.8, sb: 1.5, min: 28.5 },
+      ],
+      SAC: [
+        { name: 'De\'Aaron Fox', pos: 'PG', pts: 26.7, reb: 5.1, ast: 6.2, fg3: 2.2, sb: 2.1, min: 37.1 },
+        { name: 'Domantas Sabonis', pos: 'C', pts: 20.8, reb: 13.2, ast: 6.4, fg3: 1.1, sb: 1.2, min: 36.2 },
+        { name: 'DeMar DeRozan', pos: 'SF', pts: 22.3, reb: 4.1, ast: 4.2, fg3: 1.0, sb: 1.6, min: 35.8 },
+      ],
+      LAC: [
+        { name: 'James Harden', pos: 'PG', pts: 21.9, reb: 6.4, ast: 8.5, fg3: 2.8, sb: 2.1, min: 34.5 },
+        { name: 'Norman Powell', pos: 'SG', pts: 23.6, reb: 3.4, ast: 2.3, fg3: 3.5, sb: 1.3, min: 33.1 },
+        { name: 'Ivica Zubac', pos: 'C', pts: 15.4, reb: 12.3, ast: 2.5, fg3: 0.0, sb: 1.8, min: 32.4 },
+      ],
+      HOU: [
+        { name: 'Alperen Sengun', pos: 'C', pts: 19.1, reb: 10.6, ast: 5.1, fg3: 0.4, sb: 2.2, min: 31.4 },
+        { name: 'Jalen Green', pos: 'SG', pts: 19.8, reb: 4.5, ast: 2.7, fg3: 2.7, sb: 1.2, min: 32.1 },
+        { name: 'Fred VanVleet', pos: 'PG', pts: 15.2, reb: 4.1, ast: 6.1, fg3: 2.6, sb: 1.9, min: 34.8 },
+      ],
+      ATL: [
+        { name: 'Trae Young', pos: 'PG', pts: 21.8, reb: 3.7, ast: 12.1, fg3: 2.8, sb: 1.4, min: 36.0 },
+        { name: 'Jalen Johnson', pos: 'PF', pts: 19.9, reb: 10.1, ast: 5.4, fg3: 1.5, sb: 2.5, min: 36.2 },
+        { name: 'Dyson Daniels', pos: 'SG', pts: 13.6, reb: 5.2, ast: 3.5, fg3: 1.1, sb: 3.6, min: 33.8 },
+      ],
+      MIA: [
+        { name: 'Tyler Herro', pos: 'SG', pts: 24.1, reb: 5.4, ast: 5.0, fg3: 3.9, sb: 1.0, min: 34.9 },
+        { name: 'Jimmy Butler', pos: 'SF', pts: 18.8, reb: 5.6, ast: 4.9, fg3: 0.7, sb: 1.8, min: 31.8 },
+        { name: 'Bam Adebayo', pos: 'C', pts: 16.2, reb: 9.8, ast: 4.8, fg3: 0.6, sb: 2.3, min: 34.1 },
+      ],
+      ORL: [
+        { name: 'Franz Wagner', pos: 'SF', pts: 24.4, reb: 5.6, ast: 5.7, fg3: 2.0, sb: 2.1, min: 33.7 },
+        { name: 'Paolo Banchero', pos: 'PF', pts: 27.5, reb: 8.2, ast: 5.1, fg3: 1.9, sb: 1.5, min: 35.0 },
+        { name: 'Jalen Suggs', pos: 'PG', pts: 16.4, reb: 4.2, ast: 3.9, fg3: 2.3, sb: 2.5, min: 29.6 },
+      ],
+      IND: [
+        { name: 'Tyrese Haliburton', pos: 'PG', pts: 18.4, reb: 3.6, ast: 8.8, fg3: 2.9, sb: 1.7, min: 34.5 },
+        { name: 'Pascal Siakam', pos: 'PF', pts: 20.5, reb: 6.9, ast: 3.6, fg3: 1.7, sb: 1.3, min: 33.8 },
+        { name: 'Myles Turner', pos: 'C', pts: 15.6, reb: 7.1, ast: 1.6, fg3: 2.1, sb: 2.5, min: 30.2 },
+      ],
+      PHI: [
+        { name: 'Tyrese Maxey', pos: 'PG', pts: 25.4, reb: 3.5, ast: 5.3, fg3: 3.1, sb: 2.1, min: 37.2 },
+        { name: 'Joel Embiid', pos: 'C', pts: 24.6, reb: 8.4, ast: 3.8, fg3: 1.2, sb: 2.1, min: 30.5 },
+        { name: 'Paul George', pos: 'SF', pts: 16.8, reb: 5.6, ast: 4.7, fg3: 2.2, sb: 2.0, min: 31.8 },
+      ],
+      CHI: [
+        { name: 'Zach LaVine', pos: 'SG', pts: 22.1, reb: 4.5, ast: 4.3, fg3: 3.2, sb: 1.1, min: 33.9 },
+        { name: 'Nikola Vucevic', pos: 'C', pts: 20.8, reb: 9.9, ast: 3.2, fg3: 2.1, sb: 1.4, min: 32.1 },
+        { name: 'Coby White', pos: 'PG', pts: 18.2, reb: 3.5, ast: 4.7, fg3: 3.0, sb: 1.1, min: 33.2 },
+      ],
+      DET: [
+        { name: 'Cade Cunningham', pos: 'PG', pts: 23.8, reb: 7.1, ast: 9.3, fg3: 2.3, sb: 1.7, min: 35.6 },
+        { name: 'Jaden Ivey', pos: 'SG', pts: 17.6, reb: 4.2, ast: 4.1, fg3: 2.1, sb: 1.2, min: 30.4 },
+        { name: 'Jalen Duren', pos: 'C', pts: 9.6, reb: 9.8, ast: 2.3, fg3: 0.0, sb: 1.7, min: 25.2 },
+      ],
+      TOR: [
+        { name: 'Scottie Barnes', pos: 'PF', pts: 20.6, reb: 8.4, ast: 7.2, fg3: 1.4, sb: 2.4, min: 34.5 },
+        { name: 'RJ Barrett', pos: 'SF', pts: 23.2, reb: 6.4, ast: 5.9, fg3: 1.9, sb: 1.1, min: 34.1 },
+        { name: 'Jakob Poeltl', pos: 'C', pts: 15.4, reb: 11.2, ast: 2.6, fg3: 0.0, sb: 2.2, min: 31.8 },
+      ],
+      BKN: [
+        { name: 'Cam Thomas', pos: 'SG', pts: 24.7, reb: 3.4, ast: 3.3, fg3: 2.8, sb: 0.8, min: 33.5 },
+        { name: 'Cameron Johnson', pos: 'PF', pts: 18.9, reb: 4.3, ast: 2.9, fg3: 3.2, sb: 1.2, min: 32.4 },
+        { name: 'Dennis Schroder', pos: 'PG', pts: 18.4, reb: 3.0, ast: 6.5, fg3: 2.5, sb: 1.2, min: 33.6 },
+      ],
+      CHA: [
+        { name: 'LaMelo Ball', pos: 'PG', pts: 29.8, reb: 5.3, ast: 7.3, fg3: 4.5, sb: 1.6, min: 34.1 },
+        { name: 'Brandon Miller', pos: 'SF', pts: 21.4, reb: 5.1, ast: 3.5, fg3: 3.7, sb: 1.7, min: 34.8 },
+        { name: 'Miles Bridges', pos: 'PF', pts: 17.8, reb: 6.8, ast: 3.2, fg3: 2.0, sb: 1.3, min: 31.5 },
+      ],
+      WAS: [
+        { name: 'Jordan Poole', pos: 'SG', pts: 20.6, reb: 2.6, ast: 4.9, fg3: 3.2, sb: 1.9, min: 30.4 },
+        { name: 'Kyle Kuzma', pos: 'PF', pts: 16.4, reb: 5.8, ast: 2.1, fg3: 1.6, sb: 0.9, min: 28.5 },
+        { name: 'Jonas Valanciunas', pos: 'C', pts: 12.1, reb: 8.1, ast: 2.2, fg3: 0.2, sb: 1.1, min: 20.4 },
+      ],
+      POR: [
+        { name: 'Anfernee Simons', pos: 'SG', pts: 17.8, reb: 2.7, ast: 4.7, fg3: 2.7, sb: 0.9, min: 31.2 },
+        { name: 'Shaedon Sharpe', pos: 'SG', pts: 18.2, reb: 3.8, ast: 2.5, fg3: 1.9, sb: 1.0, min: 30.8 },
+        { name: 'Deandre Ayton', pos: 'C', pts: 14.2, reb: 10.3, ast: 1.4, fg3: 0.1, sb: 1.5, min: 29.6 },
+      ],
+      UTA: [
+        { name: 'Lauri Markkanen', pos: 'PF', pts: 19.6, reb: 6.3, ast: 1.8, fg3: 2.9, sb: 1.1, min: 31.8 },
+        { name: 'Collin Sexton', pos: 'SG', pts: 16.9, reb: 2.6, ast: 3.7, fg3: 1.8, sb: 0.9, min: 27.4 },
+        { name: 'John Collins', pos: 'PF', pts: 17.8, reb: 8.4, ast: 2.4, fg3: 1.4, sb: 1.9, min: 30.2 },
+      ],
+      NOP: [
+        { name: 'Brandon Ingram', pos: 'SF', pts: 22.4, reb: 5.6, ast: 5.2, fg3: 2.4, sb: 1.5, min: 33.1 },
+        { name: 'CJ McCollum', pos: 'SG', pts: 20.8, reb: 3.7, ast: 3.9, fg3: 3.1, sb: 1.2, min: 32.4 },
+        { name: 'Trey Murphy III', pos: 'SF', pts: 18.6, reb: 4.9, ast: 2.4, fg3: 3.0, sb: 1.6, min: 33.8 },
+      ],
+    };
+
+    function seededRandom(seedStr) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < seedStr.length; i++) {
+        h ^= seedStr.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return function () {
+        h += h << 13; h ^= h >>> 7; h += h << 3; h ^= h >>> 17; h += h << 5;
+        return ((h >>> 0) / 4294967296);
+      };
+    }
+
+    // Dynamic rolling recent game labels (G1..G20)
+    function getRollingDates() {
+      const dates = [];
+      const now = new Date();
+      for (let i = 1; i <= 20; i++) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - (i * 2 - 1));
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        dates.push(`${dd}/${mm}`);
+      }
+      return dates;
+    }
+
+    function buildFullDatabase() {
+      const playersByTeam = {};
+      const allTeamAbbrs = ALL_30_TEAMS.map(t => t.abbr);
+      const rollingDates = getRollingDates();
+
+      ALL_30_TEAMS.forEach(team => {
+        const rosterSeed = TEAM_ROSTERS_SEED[team.abbr] || [];
+        playersByTeam[team.abbr] = rosterSeed.map(p => {
+          const rand = seededRandom(`${team.abbr}_${p.name}_2026`);
+          const logs = rollingDates.map((dateStr, idx) => {
+            let opp = allTeamAbbrs[Math.floor(rand() * allTeamAbbrs.length)];
+            if (opp === team.abbr) opp = team.abbr === 'DEN' ? 'LAC' : 'DEN';
+            const isHome = rand() > 0.48;
+            const variance = () => (rand() + rand() - 1);
+
+            const pts = Math.max(2, Math.round(p.pts + variance() * (p.pts * 0.34)));
+            const reb = Math.max(0, Math.round(p.reb + variance() * Math.max(2.5, p.reb * 0.38)));
+            const ast = Math.max(0, Math.round(p.ast + variance() * Math.max(2.0, p.ast * 0.40)));
+            const fg3 = Math.max(0, Math.round(p.fg3 + variance() * Math.max(1.4, p.fg3 * 0.55)));
+            const sb = Math.max(0, Math.round(p.sb + variance() * 1.6));
+            const min = Math.min(43, Math.max(20, Math.round(p.min + variance() * 4.5)));
+            const won = rand() > 0.44;
+            const teamScore = 104 + Math.floor(rand() * 24);
+            const oppScore = won ? teamScore - (2 + Math.floor(rand() * 14)) : teamScore + (2 + Math.floor(rand() * 14));
+
+            return {
+              gameIdx: idx + 1,
+              date: dateStr,
+              opp,
+              isHome,
+              min,
+              pts,
+              reb,
+              ast,
+              pra: pts + reb + ast,
+              fg3,
+              sb,
+              result: `${won ? 'W' : 'L'} ${teamScore}-${oppScore}`
+            };
+          });
+
+          return {
+            id: `${team.abbr}_${p.name.replace(/\s+/g, '_')}`,
+            team: team.abbr,
+            name: p.name,
+            pos: p.pos,
+            averages: {
+              pts: p.pts,
+              reb: p.reb,
+              ast: p.ast,
+              pra: Number((p.pts + p.reb + p.ast).toFixed(1)),
+              fg3: p.fg3,
+              sb: p.sb
+            },
+            logs
+          };
+        });
+      });
+
+      return playersByTeam;
+    }
+
+    // ============================================================================
+    // APPLICATION STATE (Starts clean with 0 fake games until Live Fetch / Import / Edit)
+    // ============================================================================
+    const STAT_CONFIGS = [
+      { key: 'pts', label: 'PTS', step: 1.0 },
+      { key: 'reb', label: 'REB', step: 0.5 },
+      { key: 'ast', label: 'AST', step: 0.5 },
+      { key: 'pra', label: 'PRA', step: 1.0 },
+      { key: 'fg3', label: '3PM', step: 0.5 },
+      { key: 'sb',  label: 'STL+BLK', step: 0.5 },
+    ];
+
+    function getInitialLang() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_LANG);
+        if (saved && TRANSLATIONS[saved]) return saved;
+      } catch (e) {}
+      return 'el';
+    }
+
+    const state = {
+      lang: getInitialLang(),
+      slateSourceKey: 'checkingSchedule',
+      playersByTeam: buildFullDatabase(),
+      todaysGames: [], // Real schedule only — never hardcoded fake 6 games!
+      navMode: 'ALL_TEAMS', // Automatically switches to 'TODAY' if live/saved games > 0
+      selectedDivision: 'ALL',
+      searchQuery: '',
+      selectedGameId: null,
+      selectedTeam: 'DEN',
+      selectedPlayerId: 'DEN_Nikola_Jokic',
+      selectedOpponent: 'LAL',
+      selectedStat: 'pts',
+      windowSize: 10,
+      propSide: 'OVER',
+      customLine: 29.5,
+      comboLegs: []
+    };
+
+    function t() {
+      return TRANSLATIONS[state.lang] || TRANSLATIONS.el;
+    }
+
+    function applyStaticTranslations() {
+      const tr = t();
+      document.documentElement.lang = state.lang;
+      document.getElementById('langSelect').value = state.lang;
+      document.getElementById('headerSubtitle').textContent = tr.headerSubtitle;
+      document.getElementById('btnEditSlateText').textContent = tr.btnEditSlate;
+      document.getElementById('btnSyncTextDesktop').textContent = tr.btnSyncDesktop;
+      document.getElementById('btnSyncTextMobile').textContent = tr.btnSyncMobile;
+      document.getElementById('btnImportJsonText').textContent = tr.btnImportJson;
+      document.getElementById('btnMobileComboText').textContent = tr.btnMobileCombo;
+      document.getElementById('modeTodayLabel').textContent = tr.modeToday;
+      document.getElementById('modeAllTeamsLabel').textContent = tr.modeAllTeams;
+      document.getElementById('searchInput').placeholder = tr.searchPlaceholder;
+      document.getElementById('divPillAll').textContent = tr.divAll;
+
+      document.getElementById('oppSelectLabel').textContent = tr.oppSelectLabel;
+      document.getElementById('winBtn20').textContent = tr.win20Label;
+      document.getElementById('lineLabelTag').textContent = tr.lineTag;
+      document.getElementById('btnAddToComboText').textContent = tr.btnAddToCombo;
+
+      document.getElementById('kpiLabelHitRate').textContent = tr.kpiHitRate;
+      document.getElementById('kpiLabelAvg').textContent = tr.kpiAvg;
+      document.getElementById('kpiLabelFairOdds').textContent = tr.kpiFairOdds;
+      document.getElementById('kpiNoVigTag').textContent = tr.kpiNoVig;
+      document.getElementById('kpiLabelLastGame').textContent = tr.kpiLastGame;
+
+      document.getElementById('gameLogsTitle').textContent = tr.gameLogsTitle;
+      document.getElementById('gameLogsSubtitle').textContent = tr.gameLogsSubtitle;
+      document.getElementById('thDate').textContent = tr.thDate;
+      document.getElementById('thOpponent').textContent = tr.thOpponent;
+      document.getElementById('thResult').textContent = tr.thResult;
+
+      document.getElementById('comboBuilderTitle').textContent = tr.comboTitle;
+      document.getElementById('comboBuilderSubtitle').textContent = tr.comboSubtitle;
+      document.getElementById('btnClearCombo').textContent = tr.btnClearCombo;
+      document.getElementById('quickComboLabel').textContent = tr.quickComboLabel;
+      document.getElementById('btnAutoTeamCombo').textContent = tr.btnAutoCombo;
+      document.getElementById('calcWindowLabel').textContent = tr.calcWindowLabel;
+      document.getElementById('jointHitRateTitle').textContent = tr.jointHitRateTitle;
+      document.getElementById('indepProbLabel').textContent = tr.indepProbLabel;
+      document.getElementById('btnCopyComboText').textContent = tr.btnCopyCombo;
+
+      document.getElementById('slateModalTitle').textContent = tr.slateModalTitle;
+      document.getElementById('slateModalSubtitle').textContent = tr.slateModalSubtitle;
+      document.getElementById('btnSetZeroGames').textContent = tr.btnSetZeroGames;
+      document.getElementById('btnRetryLiveSchedule').textContent = tr.btnRetryLive;
+      document.getElementById('addMatchupSectionLabel').textContent = tr.addMatchupLabel;
+      document.getElementById('awayTeamLabel').textContent = tr.awayTeamLabel;
+      document.getElementById('homeTeamLabel').textContent = tr.homeTeamLabel;
+      document.getElementById('gameTimeLabel').textContent = tr.gameTimeLabel;
+      document.getElementById('btnAddMatchupToSlate').textContent = tr.btnAddMatchup;
+      document.getElementById('activeSlateListLabel').textContent = tr.activeSlateListLabel;
+
+      document.getElementById('syncModalTitle').textContent = tr.syncModalTitle;
+      document.getElementById('syncModalSubtitle').textContent = tr.syncModalSubtitle;
+      document.getElementById('btnCopyPython').textContent = tr.btnCopyPython;
+    }
+
+    // ============================================================================
+    // LIVE NBA SCHEDULE FETCHER (With LocalStorage & Graceful 0-Games Fallback)
+    // ============================================================================
+    function getTodayDateString() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      return `${dd}/${mm}`;
+    }
+
+    function updateHeaderSlateBadge(sourceKeyOrRaw) {
+      if (sourceKeyOrRaw) state.slateSourceKey = sourceKeyOrRaw;
+      const tr = t();
+      const count = state.todaysGames.length;
+      const badge = document.getElementById('liveSlateStatusBadge');
+      const text = document.getElementById('liveSlateStatusText');
+      const countPill = document.getElementById('todayGamesCount');
+
+      countPill.textContent = count;
+
+      if (state.slateSourceKey === 'checkingSchedule') {
+        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 flex items-center gap-1.5';
+        text.textContent = tr.checkingSchedule;
+        return;
+      }
+
+      const sourceLabel = tr[state.slateSourceKey] || state.slateSourceKey;
+
+      if (count > 0) {
+        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5';
+        text.textContent = tr.todayStatus(getTodayDateString(), count, sourceLabel);
+        countPill.className = 'px-1.5 py-0.5 text-[10px] rounded-md bg-blue-500/20 text-blue-300 font-mono';
+      } else {
+        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1.5';
+        text.textContent = tr.todayStatus(getTodayDateString(), count, sourceLabel);
+        countPill.className = 'px-1.5 py-0.5 text-[10px] rounded-md bg-slate-800 text-slate-400 font-mono';
+      }
+    }
+
+    function saveSlateToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SLATE, JSON.stringify({
+          date: getTodayDateString(),
+          games: state.todaysGames
+        }));
+      } catch (e) {}
+    }
+
+    function loadSlateFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_SLATE);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.date === getTodayDateString() && Array.isArray(parsed.games)) {
+          return parsed.games;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function fetchLiveNBASchedule(forceNetwork = false) {
+      if (!forceNetwork) {
+        const cached = loadSlateFromStorage();
+        if (cached !== null) {
+          state.todaysGames = cached;
+          applySlateAfterUpdate('srcSaved');
+          return;
+        }
+      }
+
+      updateHeaderSlateBadge('checkingSchedule');
+      const validAbbrs = new Set(ALL_30_TEAMS.map(t => t.abbr));
+
+      const now = new Date();
+      const yyyymmdd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+
+      try {
+        const resp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${yyyymmdd}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          const events = Array.isArray(data.events) ? data.events : [];
+          const parsedGames = [];
+
+          events.forEach((ev, idx) => {
+            const comp = ev.competitions && ev.competitions[0];
+            if (!comp || !Array.isArray(comp.competitors)) return;
+            const homeObj = comp.competitors.find(c => c.homeAway === 'home');
+            const awayObj = comp.competitors.find(c => c.homeAway === 'away');
+            const normalizeAbbr = (a) => {
+              const map = { GS: 'GSW', NO: 'NOP', NY: 'NYK', SA: 'SAS', UTAH: 'UTA', WSH: 'WAS' };
+              return map[a] || a;
+            };
+            const away = awayObj ? normalizeAbbr(awayObj.team.abbreviation) : '';
+            const home = homeObj ? normalizeAbbr(homeObj.team.abbreviation) : '';
+            if (validAbbrs.has(away) && validAbbrs.has(home)) {
+              const dt = new Date(ev.date);
+              const timeStr = isNaN(dt.getTime())
+                ? 'TBD'
+                : dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+              parsedGames.push({
+                id: `live_${idx + 1}`,
+                away,
+                home,
+                time: timeStr
+              });
+            }
+          });
+
+          state.todaysGames = parsedGames;
+          saveSlateToStorage();
+          applySlateAfterUpdate('srcLive');
+          return;
+        }
+      } catch (err) {
+        // Fallback if offline/blocked
+      }
+
+      state.todaysGames = [];
+      applySlateAfterUpdate('srcOffline');
+    }
+
+    function applySlateAfterUpdate(sourceKeyOrRaw) {
+      updateHeaderSlateBadge(sourceKeyOrRaw);
+
+      if (state.todaysGames.length > 0) {
+        setNavMode('TODAY');
+        const firstGame = state.todaysGames[0];
+        state.selectedGameId = firstGame.id;
+        selectTeam(firstGame.home);
+      } else {
+        state.selectedGameId = null;
+        setNavMode('ALL_TEAMS');
+        refreshAll();
+      }
+      renderSlateEditorModal();
+    }
+
+    // ============================================================================
+    // HELPER FUNCTIONS
+    // ============================================================================
+    function getTeamTodayGame(teamAbbr) {
+      return state.todaysGames.find(g => g.away === teamAbbr || g.home === teamAbbr) || null;
+    }
+
+    function getTeamMeta(teamAbbr) {
+      return ALL_30_TEAMS.find(t => t.abbr === teamAbbr) || ALL_30_TEAMS[0];
+    }
+
+    function getActivePlayer() {
+      const roster = state.playersByTeam[state.selectedTeam] || [];
+      return roster.find(p => p.id === state.selectedPlayerId) || roster[0];
+    }
+
+    function getDefaultLine(player, statKey) {
+      const avg = player.averages[statKey] || 10;
+      return Math.floor(avg) + 0.5;
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMessage').textContent = msg;
+      box.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        box.classList.add('translate-y-20', 'opacity-0');
+      }, 2800);
+    }
+
+    function formatFairOdds(prob) {
+      if (!prob || prob <= 0.01) return '@50.0+';
+      if (prob >= 0.99) return '@1.01';
+      return '@' + (1 / prob).toFixed(2);
+    }
+
+    function setNavMode(mode) {
+      state.navMode = mode;
+      const btnToday = document.getElementById('modeTodayBtn');
+      const btnAll = document.getElementById('modeAllTeamsBtn');
+      const divFilter = document.getElementById('divisionFilterWrapper');
+
+      if (mode === 'TODAY') {
+        btnToday.className = 'tab-active py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer';
+        btnAll.className = 'py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer';
+        divFilter.classList.add('hidden');
+      } else {
+        btnAll.className = 'tab-active py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer';
+        btnToday.className = 'py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer';
+        divFilter.classList.remove('hidden');
+      }
+    }
+
+    // ============================================================================
+    // RENDER LEFT SIDEBAR: TODAY'S SLATE vs ALL 30 TEAMS
+    // ============================================================================
+    function renderGamesOrTeamsList() {
+      const tr = t();
+      const container = document.getElementById('gamesOrTeamsContainer');
+      const titleEl = document.getElementById('selectorSectionTitle');
+      const badgeEl = document.getElementById('selectorSubBadge');
+      const q = state.searchQuery.trim().toLowerCase();
+
+      container.innerHTML = '';
+
+      if (state.navMode === 'TODAY') {
+        titleEl.textContent = tr.sectionTodayTitle(getTodayDateString());
+        badgeEl.textContent = tr.sectionTodayBadge(state.todaysGames.length, state.todaysGames.length * 2);
+        badgeEl.className = state.todaysGames.length > 0
+          ? 'text-[11px] text-emerald-400 font-semibold'
+          : 'text-[11px] text-amber-400 font-semibold';
+
+        if (state.todaysGames.length === 0) {
+          container.innerHTML = `
+            <div class="bg-bgBase border border-dashed border-borderSubtle rounded-xl p-4 text-center space-y-2.5">
+              <div class="text-xs font-bold text-slate-200">${tr.noGamesTodayTitle}</div>
+              <p class="text-[11px] text-slate-400 leading-relaxed">
+                ${tr.noGamesTodayDesc}
+              </p>
+              <div class="flex flex-col sm:flex-row gap-1.5 pt-1">
+                <button id="emptyGoAllTeamsBtn" class="flex-1 py-1.5 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-[11px] font-bold text-white cursor-pointer">
+                  ${tr.btnEmptyAllTeams}
+                </button>
+                <button id="emptyOpenEditorBtn" class="flex-1 py-1.5 px-2.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle text-[11px] font-bold text-amber-300 cursor-pointer">
+                  ${tr.btnEmptyAddGame}
+                </button>
+              </div>
+            </div>
+          `;
+          document.getElementById('emptyGoAllTeamsBtn').onclick = () => {
+            setNavMode('ALL_TEAMS');
+            refreshAll();
+          };
+          document.getElementById('emptyOpenEditorBtn').onclick = () => {
+            renderSlateEditorModal();
+            document.getElementById('slateEditorModal').classList.remove('hidden');
+          };
+          return;
+        }
+
+        const filteredGames = state.todaysGames.filter(g => {
+          if (!q) return true;
+          const awayMeta = getTeamMeta(g.away);
+          const homeMeta = getTeamMeta(g.home);
+          const playersMatch = [...(state.playersByTeam[g.away] || []), ...(state.playersByTeam[g.home] || [])]
+            .some(p => p.name.toLowerCase().includes(q));
+          return g.away.toLowerCase().includes(q) ||
+                 g.home.toLowerCase().includes(q) ||
+                 awayMeta.name.toLowerCase().includes(q) ||
+                 homeMeta.name.toLowerCase().includes(q) ||
+                 playersMatch;
+        });
+
+        if (filteredGames.length === 0) {
+          container.innerHTML = `<div class="text-xs text-slate-400 p-3 text-center bg-bgBase rounded-xl">${tr.noMatchTodayMsg}</div>`;
+          return;
+        }
+
+        filteredGames.forEach(game => {
+          const isSelected = game.id === state.selectedGameId;
+          const btn = document.createElement('button');
+          btn.className = `w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between cursor-pointer ${
+            isSelected
+              ? 'bg-blue-600/20 border-blue-500/60 text-white shadow'
+              : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-300'
+          }`;
+          btn.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-bgCard border border-borderSubtle text-white">${game.away}</span>
+              <span class="text-[11px] text-slate-400 font-bold">@</span>
+              <span class="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-bgCard border border-borderSubtle text-white">${game.home}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-mono text-emerald-400 font-semibold">${game.time}</span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            </div>
+          `;
+          btn.onclick = () => {
+            state.selectedGameId = game.id;
+            if (state.selectedTeam !== game.away && state.selectedTeam !== game.home) {
+              selectTeam(game.away);
+            } else {
+              state.selectedOpponent = state.selectedTeam === game.away ? game.home : game.away;
+              refreshAll();
+            }
+          };
+          container.appendChild(btn);
+        });
+
+      } else {
+        // ALL 30 TEAMS MODE
+        titleEl.textContent = tr.sectionAllTitle;
+        badgeEl.textContent = state.todaysGames.length === 0 ? tr.sectionAllBadgeZero : tr.sectionAllBadgeNormal;
+        badgeEl.className = 'text-[11px] text-blue-400 font-semibold';
+
+        const filteredTeams = ALL_30_TEAMS.filter(team => {
+          const divMatch = state.selectedDivision === 'ALL' || team.div === state.selectedDivision;
+          if (!divMatch) return false;
+          if (!q) return true;
+          const playersMatch = (state.playersByTeam[team.abbr] || []).some(p => p.name.toLowerCase().includes(q));
+          return team.abbr.toLowerCase().includes(q) || team.name.toLowerCase().includes(q) || playersMatch;
+        });
+
+        filteredTeams.forEach(team => {
+          const todayGame = getTeamTodayGame(team.abbr);
+          const isSelected = team.abbr === state.selectedTeam;
+          const oppToday = todayGame ? (todayGame.away === team.abbr ? todayGame.home : todayGame.away) : null;
+
+          const btn = document.createElement('button');
+          btn.className = `w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between cursor-pointer ${
+            isSelected
+              ? 'bg-blue-600/20 border-blue-500/60 text-white shadow'
+              : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-300'
+          }`;
+          btn.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-bgCard border border-borderSubtle text-white">${team.abbr}</span>
+              <span class="text-xs font-semibold truncate">${team.name}</span>
+            </div>
+            <div class="shrink-0 ml-2">
+              ${
+                todayGame
+                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">🟢 vs ${oppToday}</span>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700">${tr.badgeOffDay}</span>`
+              }
+            </div>
+          `;
+          btn.onclick = () => selectTeam(team.abbr);
+          container.appendChild(btn);
+        });
+      }
+    }
+
+    function selectTeam(teamAbbr) {
+      state.selectedTeam = teamAbbr;
+      const roster = state.playersByTeam[teamAbbr] || [];
+      const q = state.searchQuery.trim().toLowerCase();
+      const matchedPlayer = q ? roster.find(p => p.name.toLowerCase().includes(q)) : null;
+      const nextPlayer = matchedPlayer || roster[0];
+
+      if (nextPlayer) {
+        state.selectedPlayerId = nextPlayer.id;
+        state.customLine = getDefaultLine(nextPlayer, state.selectedStat);
+      }
+
+      const todayGame = getTeamTodayGame(teamAbbr);
+      if (todayGame) {
+        state.selectedGameId = todayGame.id;
+        state.selectedOpponent = todayGame.away === teamAbbr ? todayGame.home : todayGame.away;
+      } else {
+        state.selectedOpponent = teamAbbr === 'LAL' ? 'BOS' : 'LAL';
+      }
+
+      refreshAll();
+    }
+
+    // ============================================================================
+    // RENDER TEAM ROSTER & MATCHUP TEAM TOGGLE
+    // ============================================================================
+    function renderTeamRoster() {
+      const tr = t();
+      const teamMeta = getTeamMeta(state.selectedTeam);
+      const todayGame = getTeamTodayGame(state.selectedTeam);
+      const rosterTitle = document.getElementById('rosterTitle');
+      const rosterSub = document.getElementById('rosterSubtitle');
+      const switchBox = document.getElementById('matchupTeamSwitch');
+      const container = document.getElementById('playersListContainer');
+
+      rosterTitle.textContent = `${teamMeta.name} (${teamMeta.abbr})`;
+      rosterSub.textContent = todayGame
+        ? tr.rosterSubPlays(todayGame.away, todayGame.home, todayGame.time)
+        : tr.rosterSubOffDay;
+
+      switchBox.innerHTML = '';
+      if (todayGame) {
+        switchBox.classList.remove('hidden');
+        [todayGame.away, todayGame.home].forEach(abbr => {
+          const b = document.createElement('button');
+          b.className = `px-2 py-1 rounded-md font-mono text-[11px] font-extrabold transition cursor-pointer ${
+            state.selectedTeam === abbr
+              ? 'bg-blue-600 text-white'
+              : 'text-slate-400 hover:text-white'
+          }`;
+          b.textContent = abbr;
+          b.onclick = () => selectTeam(abbr);
+          switchBox.appendChild(b);
+        });
+      } else {
+        switchBox.classList.add('hidden');
+      }
+
+      const q = state.searchQuery.trim().toLowerCase();
+      const roster = (state.playersByTeam[state.selectedTeam] || []).filter(p =>
+        !q || p.name.toLowerCase().includes(q) || teamMeta.abbr.toLowerCase().includes(q) || teamMeta.name.toLowerCase().includes(q)
+      );
+
+      container.innerHTML = '';
+      roster.forEach(player => {
+        const isSelected = player.id === state.selectedPlayerId;
+        const avgStat = player.averages[state.selectedStat];
+        const btn = document.createElement('button');
+        btn.className = `w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between cursor-pointer ${
+          isSelected
+            ? 'bg-gradient-to-r from-blue-600/25 to-emerald-600/15 border-blue-500/60 text-white shadow'
+            : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-300'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-lg bg-bgCard border border-borderSubtle flex items-center justify-center font-mono text-[11px] font-bold text-blue-300 shrink-0">
+              ${player.pos}
+            </span>
+            <div class="truncate">
+              <div class="text-xs font-bold truncate ${isSelected ? 'text-white' : 'text-slate-200'}">${player.name}</div>
+              <div class="text-[10px] text-slate-400 font-mono">
+                ${player.averages.pts}P • ${player.averages.reb}R • ${player.averages.ast}A
+              </div>
+            </div>
+          </div>
+          <div class="text-right shrink-0 ml-2">
+            <span class="block font-mono text-xs font-extrabold ${isSelected ? 'text-emerald-400' : 'text-slate-300'}">${avgStat}</span>
+            <span class="text-[9px] uppercase text-slate-500 font-bold">${tr.avgPrefix} ${state.selectedStat.toUpperCase()}</span>
+          </div>
+        `;
+        btn.onclick = () => {
+          state.selectedPlayerId = player.id;
+          state.customLine = getDefaultLine(player, state.selectedStat);
+          refreshAll();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    // ============================================================================
+    // RENDER CENTER ANALYTICS: PLAYER HEADER, CHART & GAME LOGS
+    // ============================================================================
+    function renderCenterAnalytics() {
+      const tr = t();
+      const player = getActivePlayer();
+      if (!player) return;
+
+      const todayGame = getTeamTodayGame(player.team);
+      const lastLog = player.logs[0];
+
+      const initials = player.name.split(' ').map(n => n[0]).slice(0, 2).join('');
+      document.getElementById('playerAvatar').textContent = initials;
+      document.getElementById('playerName').textContent = player.name;
+      document.getElementById('playerPosBadge').textContent = `${player.pos} • ${player.team}`;
+
+      const statusBadge = document.getElementById('playerStatusBadge');
+      if (todayGame) {
+        const opp = todayGame.away === player.team ? todayGame.home : todayGame.away;
+        statusBadge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        statusBadge.textContent = tr.statusPlaysToday(opp, todayGame.time);
+      } else {
+        statusBadge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+        statusBadge.textContent = tr.statusOffDay;
+      }
+
+      document.getElementById('playerMetaLine').innerHTML = tr.playerMetaLine(lastLog.date, lastLog.opp, lastLog.result, lastLog.min);
+
+      // Opponent Dropdown
+      const oppSelect = document.getElementById('opponentSelect');
+      oppSelect.innerHTML = '';
+      ALL_30_TEAMS.filter(team => team.abbr !== player.team).forEach(opp => {
+        const opt = document.createElement('option');
+        opt.value = opp.abbr;
+        const posRank = opp.oppDefPos[player.pos] || opp.defRank;
+        opt.textContent = tr.oppOptionText(opp.abbr, opp.name, posRank);
+        if (opp.abbr === state.selectedOpponent) opt.selected = true;
+        oppSelect.appendChild(opt);
+      });
+
+      const oppMeta = getTeamMeta(state.selectedOpponent);
+      const posDefRank = oppMeta.oppDefPos[player.pos] || oppMeta.defRank;
+      const defSummaryEl = document.getElementById('oppDefSummary');
+      let defTag = `<span class="font-mono font-bold text-amber-400">${tr.defAverage(posDefRank)}</span>`;
+      if (posDefRank >= 21) defTag = `<span class="font-mono font-bold text-emerald-400">${tr.defFavorable(posDefRank)}</span>`;
+      if (posDefRank <= 8) defTag = `<span class="font-mono font-bold text-rose-400">${tr.defTough(posDefRank)}</span>`;
+      defSummaryEl.innerHTML = `<span class="text-slate-400">${tr.oppDefPrefix(player.pos)}</span>${defTag}`;
+
+      // Stat Category Tabs
+      const statTabsEl = document.getElementById('statCategoryTabs');
+      statTabsEl.innerHTML = '';
+      STAT_CONFIGS.forEach(sc => {
+        const active = sc.key === state.selectedStat;
+        const b = document.createElement('button');
+        b.className = `p-2 rounded-xl border text-left transition cursor-pointer ${
+          active
+            ? 'bg-blue-600/20 border-blue-500 text-white shadow'
+            : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-400'
+        }`;
+        b.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold">${sc.label}</span>
+            <span class="font-mono text-xs font-bold ${active ? 'text-emerald-400' : 'text-slate-300'}">${player.averages[sc.key]}</span>
+          </div>
+          <span class="block text-[10px] text-slate-500 truncate mt-0.5">${tr.stats[sc.key]}</span>
+        `;
+        b.onclick = () => {
+          state.selectedStat = sc.key;
+          state.customLine = getDefaultLine(player, sc.key);
+          refreshAll();
+        };
+        statTabsEl.appendChild(b);
+      });
+
+      // Window Buttons & Over/Under Styling
+      document.querySelectorAll('.win-btn').forEach(btn => {
+        const w = Number(btn.dataset.win);
+        if (w === state.windowSize) {
+          btn.className = 'win-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow transition cursor-pointer';
+        } else {
+          btn.className = 'win-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer';
+        }
+      });
+
+      const btnOver = document.getElementById('btnSideOver');
+      const btnUnder = document.getElementById('btnSideUnder');
+      if (state.propSide === 'OVER') {
+        btnOver.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-600 text-white transition cursor-pointer';
+        btnUnder.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition cursor-pointer';
+      } else {
+        btnUnder.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-rose-600 text-white transition cursor-pointer';
+        btnOver.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition cursor-pointer';
+      }
+
+      document.getElementById('currentLineDisplay').textContent = state.customLine.toFixed(1);
+
+      // Hit Rate & KPIs
+      const sliceLogs = player.logs.slice(0, state.windowSize);
+      const values = sliceLogs.map(l => l[state.selectedStat]);
+      const hits = values.filter(v => state.propSide === 'OVER' ? v > state.customLine : v < state.customLine).length;
+      const hitRate = sliceLogs.length ? hits / sliceLogs.length : 0;
+      const hitPct = Math.round(hitRate * 100);
+      const avgWindow = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+      const diff = avgWindow - state.customLine;
+
+      const kpiHitPctEl = document.getElementById('kpiHitPct');
+      kpiHitPctEl.textContent = `${hitPct}%`;
+      kpiHitPctEl.className = `font-mono text-xl font-extrabold ${hitPct >= 70 ? 'text-emerald-400' : hitPct >= 50 ? 'text-amber-400' : 'text-rose-400'}`;
+      document.getElementById('kpiHitFraction').textContent = `(${hits}/${sliceLogs.length})`;
+
+      document.getElementById('kpiAvgVal').textContent = avgWindow.toFixed(1);
+      const diffEl = document.getElementById('kpiDiffLine');
+      const signedDiff = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}`;
+      diffEl.textContent = tr.kpiVsLine(signedDiff);
+      diffEl.className = `font-mono text-xs font-semibold ${
+        (state.propSide === 'OVER' && diff >= 0) || (state.propSide === 'UNDER' && diff <= 0)
+          ? 'text-emerald-400'
+          : 'text-rose-400'
+      }`;
+
+      document.getElementById('kpiFairOdds').textContent = formatFairOdds(hitRate);
+
+      const lastVal = sliceLogs[0][state.selectedStat];
+      const lastHit = state.propSide === 'OVER' ? lastVal > state.customLine : lastVal < state.customLine;
+      const lastEl = document.getElementById('kpiLastGame');
+      lastEl.textContent = lastVal;
+      lastEl.className = `font-mono text-xl font-extrabold ${lastHit ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('kpiLastGameOpp').textContent = `vs ${sliceLogs[0].opp}`;
+
+      // Render Bar Chart
+      const chartContainer = document.getElementById('chartContainer');
+      chartContainer.innerHTML = '';
+
+      const chronoLogs = [...sliceLogs].reverse();
+      const maxVal = Math.max(...values, state.customLine * 1.25, 5);
+      const lineBottomPct = Math.min(94, Math.max(6, (state.customLine / maxVal) * 100));
+
+      const thresholdLine = document.createElement('div');
+      thresholdLine.className = 'absolute left-0 right-0 border-t-2 border-dashed border-amber-400/90 z-10 pointer-events-none flex justify-end';
+      thresholdLine.style.bottom = `${lineBottomPct}%`;
+      thresholdLine.innerHTML = `
+        <span class="-mt-5 px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-mono text-[10px] font-extrabold shadow">
+          ${tr.chartLineBadge(state.customLine.toFixed(1))}
+        </span>
+      `;
+      chartContainer.appendChild(thresholdLine);
+
+      chronoLogs.forEach(log => {
+        const val = log[state.selectedStat];
+        const isHit = state.propSide === 'OVER' ? val > state.customLine : val < state.customLine;
+        const barHeightPct = Math.max(8, (val / maxVal) * 100);
+
+        const col = document.createElement('div');
+        col.className = 'flex-1 h-full flex flex-col justify-end items-center group relative z-0';
+        col.innerHTML = `
+          <span class="font-mono text-[10px] sm:text-xs font-extrabold mb-1 ${isHit ? 'text-emerald-400' : 'text-rose-400'}">
+            ${val}
+          </span>
+          <div class="w-full max-w-[34px] rounded-t-lg transition-all duration-300 ${
+            isHit
+              ? 'bg-gradient-to-t from-emerald-600/80 to-emerald-400 shadow-sm shadow-emerald-500/20'
+              : 'bg-gradient-to-t from-rose-600/75 to-rose-400/90'
+          }" style="height: ${barHeightPct}%"></div>
+          <div class="mt-1.5 text-center leading-tight">
+            <span class="block font-mono text-[9px] font-bold text-slate-300">${log.opp}</span>
+            <span class="block font-mono text-[8px] text-slate-500">${log.date}</span>
+          </div>
+        `;
+        chartContainer.appendChild(col);
+      });
+
+      // Render Game Logs Table
+      const tbody = document.getElementById('gameLogsTableBody');
+      tbody.innerHTML = '';
+      sliceLogs.forEach((log, idx) => {
+        const val = log[state.selectedStat];
+        const isHit = state.propSide === 'OVER' ? val > state.customLine : val < state.customLine;
+        const trEl = document.createElement('tr');
+        trEl.className = 'hover:bg-bgHover/60 transition';
+        trEl.innerHTML = `
+          <td class="py-2 px-2 text-slate-300 font-semibold">${log.date} ${idx === 0 ? '<span class="ml-1 px-1.5 py-0.2 text-[9px] rounded bg-blue-500/20 text-blue-300">G1</span>' : ''}</td>
+          <td class="py-2 px-2 text-slate-200 font-bold">${log.isHome ? 'vs' : '@'} ${log.opp}</td>
+          <td class="py-2 px-2 text-center text-slate-400">${log.min}'</td>
+          <td class="py-2 px-2 text-center ${state.selectedStat === 'pts' ? (isHit ? 'text-emerald-400 font-extrabold' : 'text-rose-400 font-extrabold') : 'text-slate-200'}">${log.pts}</td>
+          <td class="py-2 px-2 text-center ${state.selectedStat === 'reb' ? (isHit ? 'text-emerald-400 font-extrabold' : 'text-rose-400 font-extrabold') : 'text-slate-200'}">${log.reb}</td>
+          <td class="py-2 px-2 text-center ${state.selectedStat === 'ast' ? (isHit ? 'text-emerald-400 font-extrabold' : 'text-rose-400 font-extrabold') : 'text-slate-200'}">${log.ast}</td>
+          <td class="py-2 px-2 text-center ${state.selectedStat === 'pra' ? (isHit ? 'text-emerald-400 font-extrabold' : 'text-rose-400 font-extrabold') : 'text-slate-200'}">${log.pra}</td>
+          <td class="py-2 px-2 text-center ${state.selectedStat === 'fg3' ? (isHit ? 'text-emerald-400 font-extrabold' : 'text-rose-400 font-extrabold') : 'text-slate-200'}">${log.fg3}</td>
+          <td class="py-2 px-2 text-right text-slate-400">${log.result}</td>
+        `;
+        tbody.appendChild(trEl);
+      });
+    }
+
+    // ============================================================================
+    // RENDER RIGHT COLUMN: MULTI-LEG COMBO BUILDER & JOINT PROBABILITY ENGINE
+    // ============================================================================
+    function addCurrentPropToCombo() {
+      const tr = t();
+      const player = getActivePlayer();
+      if (!player) return;
+      const statCfg = STAT_CONFIGS.find(s => s.key === state.selectedStat);
+      const legId = `${player.id}_${state.selectedStat}_${state.propSide}_${state.customLine}`;
+
+      const existingIdx = state.comboLegs.findIndex(l => l.playerId === player.id && l.statKey === state.selectedStat);
+      const newLeg = {
+        id: legId,
+        playerId: player.id,
+        playerName: player.name,
+        team: player.team,
+        statKey: state.selectedStat,
+        statLabel: statCfg.label,
+        side: state.propSide,
+        line: state.customLine
+      };
+
+      if (existingIdx >= 0) {
+        state.comboLegs[existingIdx] = newLeg;
+        showToast(tr.toastUpdatedLeg(player.name, state.propSide, state.customLine, statCfg.label));
+      } else {
+        state.comboLegs.push(newLeg);
+        showToast(tr.toastAddedLeg(player.name, state.propSide, state.customLine, statCfg.label));
+      }
+      renderComboBuilder();
+    }
+
+    function autoBuildTeamCombo(silent = false) {
+      const tr = t();
+      const roster = state.playersByTeam[state.selectedTeam] || [];
+      if (roster.length < 2) return;
+
+      state.comboLegs = state.comboLegs.filter(l => l.team !== state.selectedTeam);
+
+      const p1 = roster[0];
+      const p2 = roster[1];
+
+      state.comboLegs.push({
+        id: `${p1.id}_pts_auto`,
+        playerId: p1.id,
+        playerName: p1.name,
+        team: p1.team,
+        statKey: 'pts',
+        statLabel: 'PTS',
+        side: 'OVER',
+        line: Math.max(0.5, Math.floor(p1.averages.pts) - 0.5)
+      });
+
+      const p2Stat = p2.averages.ast >= 6 ? 'ast' : p2.averages.reb >= 7 ? 'reb' : 'pts';
+      const p2Label = STAT_CONFIGS.find(s => s.key === p2Stat).label;
+      state.comboLegs.push({
+        id: `${p2.id}_${p2Stat}_auto`,
+        playerId: p2.id,
+        playerName: p2.name,
+        team: p2.team,
+        statKey: p2Stat,
+        statLabel: p2Label,
+        side: 'OVER',
+        line: Math.max(0.5, Math.floor(p2.averages[p2Stat]) - 0.5)
+      });
+
+      if (!silent) {
+        showToast(tr.toastAutoCombo(state.selectedTeam));
+      }
+      renderComboBuilder();
+    }
+
+    function renderComboBuilder() {
+      const tr = t();
+      const container = document.getElementById('comboLegsContainer');
+      const mobileBadge = document.getElementById('mobileComboBadge');
+      const presetLabel = document.getElementById('presetTeamLabel');
+      const winLabel = document.getElementById('comboWindowLabel');
+
+      mobileBadge.textContent = state.comboLegs.length;
+      presetLabel.textContent = tr.presetTeamText(state.selectedTeam);
+      winLabel.textContent = tr.comboWindowBadge(state.windowSize);
+
+      container.innerHTML = '';
+
+      if (state.comboLegs.length === 0) {
+        container.innerHTML = `
+          <div class="bg-bgBase border border-dashed border-borderSubtle rounded-xl p-5 text-center space-y-1.5">
+            <p class="text-xs font-bold text-slate-300">${tr.emptyComboTitle}</p>
+            <p class="text-[11px] text-slate-400">${tr.emptyComboDesc}</p>
+          </div>
+        `;
+        document.getElementById('jointHitPct').textContent = '—';
+        document.getElementById('jointHitFraction').textContent = `0/${state.windowSize}`;
+        document.getElementById('jointFairOdds').textContent = tr.jointFairPrefix('—');
+        document.getElementById('jointProgressBar').style.width = '0%';
+        document.getElementById('indepProbPct').textContent = '—';
+        document.getElementById('indepFairOdds').textContent = '(@—)';
+        return;
+      }
+
+      let independentProb = 1.0;
+
+      const resolvedLegs = state.comboLegs.map(leg => {
+        const player = (state.playersByTeam[leg.team] || []).find(p => p.id === leg.playerId);
+        const logs = player ? player.logs.slice(0, state.windowSize) : [];
+        const hits = logs.filter(l => leg.side === 'OVER' ? l[leg.statKey] > leg.line : l[leg.statKey] < leg.line).length;
+        const prob = logs.length > 0 ? hits / logs.length : 0;
+        independentProb *= prob;
+        return { ...leg, player, logs, hits, prob };
+      });
+
+      resolvedLegs.forEach((leg, idx) => {
+        const pct = Math.round(leg.prob * 100);
+        const card = document.createElement('div');
+        card.className = 'bg-bgBase border border-borderSubtle rounded-xl p-2.5 flex items-center justify-between gap-2';
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="px-1.5 py-0.2 rounded bg-bgCard border border-borderSubtle font-mono text-[10px] font-bold text-blue-300">${leg.team}</span>
+              <span class="text-xs font-extrabold text-white truncate">${leg.playerName}</span>
+            </div>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="text-[11px] font-mono font-bold ${leg.side === 'OVER' ? 'text-emerald-400' : 'text-rose-400'}">
+                ${leg.side} ${leg.line.toFixed(1)} ${leg.statLabel}
+              </span>
+              <span class="text-[10px] font-mono text-slate-400">
+                (${leg.hits}/${leg.logs.length} • ${pct}%)
+              </span>
+            </div>
+          </div>
+          <button data-remove="${idx}" class="w-7 h-7 rounded-lg bg-bgCard hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center text-xs transition shrink-0 cursor-pointer">
+            ✕
+          </button>
+        `;
+        card.querySelector('[data-remove]').onclick = () => {
+          state.comboLegs.splice(idx, 1);
+          renderComboBuilder();
+        };
+        container.appendChild(card);
+      });
+
+      let jointHits = 0;
+      for (let g = 0; g < state.windowSize; g++) {
+        const allHitInGameG = resolvedLegs.every(leg => {
+          const log = leg.logs[g];
+          if (!log) return false;
+          return leg.side === 'OVER' ? log[leg.statKey] > leg.line : log[leg.statKey] < leg.line;
+        });
+        if (allHitInGameG) jointHits++;
+      }
+
+      const jointProb = jointHits / state.windowSize;
+      const jointPct = Math.round(jointProb * 100);
+      const indepPct = Math.round(independentProb * 100);
+
+      document.getElementById('jointHitFraction').textContent = tr.jointFractionText(jointHits, state.windowSize);
+      document.getElementById('jointHitPct').textContent = `${jointPct}%`;
+      document.getElementById('jointFairOdds').textContent = tr.jointFairPrefix(formatFairOdds(jointProb));
+      document.getElementById('jointProgressBar').style.width = `${jointPct}%`;
+
+      document.getElementById('indepProbPct').textContent = `${indepPct}%`;
+      document.getElementById('indepFairOdds').textContent = `(${formatFairOdds(independentProb)})`;
+    }
+
+    // ============================================================================
+    // SLATE EDITOR MODAL RENDERING & CONTROLS
+    // ============================================================================
+    function renderSlateEditorModal() {
+      const tr = t();
+      const awaySel = document.getElementById('slateAwaySelect');
+      const homeSel = document.getElementById('slateHomeSelect');
+      if (awaySel.options.length === 0) {
+        ALL_30_TEAMS.forEach(team => {
+          const o1 = document.createElement('option');
+          o1.value = team.abbr;
+          o1.textContent = `${team.abbr} — ${team.name}`;
+          awaySel.appendChild(o1);
+
+          const o2 = document.createElement('option');
+          o2.value = team.abbr;
+          o2.textContent = `${team.abbr} — ${team.name}`;
+          homeSel.appendChild(o2);
+        });
+        awaySel.value = 'LAL';
+        homeSel.value = 'BOS';
+      }
+
+      document.getElementById('modalSlateCount').textContent = state.todaysGames.length;
+      const listEl = document.getElementById('modalSlateList');
+      listEl.innerHTML = '';
+
+      if (state.todaysGames.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-slate-400 bg-bgBase border border-borderSubtle rounded-xl p-3 text-center">${tr.modalEmptySlate}</div>`;
+        return;
+      }
+
+      state.todaysGames.forEach((g, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-bgBase border border-borderSubtle rounded-xl px-3 py-2 text-xs';
+        row.innerHTML = `
+          <span class="font-mono font-bold text-white">${g.away} @ ${g.home} <span class="text-emerald-400 ml-2">${g.time}</span></span>
+          <button class="text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded hover:bg-rose-500/10 cursor-pointer">✕</button>
+        `;
+        row.querySelector('button').onclick = () => {
+          state.todaysGames.splice(idx, 1);
+          saveSlateToStorage();
+          applySlateAfterUpdate('srcManual');
+          showToast(t().toastRemovedGame);
+        };
+        listEl.appendChild(row);
+      });
+    }
+
+    // ============================================================================
+    // MASTER REFRESH & EVENT LISTENERS
+    // ============================================================================
+    function refreshAll() {
+      applyStaticTranslations();
+      updateHeaderSlateBadge(state.slateSourceKey);
+      renderGamesOrTeamsList();
+      renderTeamRoster();
+      renderCenterAnalytics();
+      renderComboBuilder();
+    }
+
+    function bindEvents() {
+      // 0. Language Switcher Menu (5 Languages)
+      document.getElementById('langSelect').addEventListener('change', (e) => {
+        const nextLang = e.target.value;
+        if (TRANSLATIONS[nextLang]) {
+          state.lang = nextLang;
+          try {
+            localStorage.setItem(STORAGE_KEY_LANG, nextLang);
+          } catch (err) {}
+          refreshAll();
+          renderSlateEditorModal();
+        }
+      });
+
+      // 1. Dual Navigation Mode Toggle
+      const btnToday = document.getElementById('modeTodayBtn');
+      const btnAll = document.getElementById('modeAllTeamsBtn');
+
+      btnToday.onclick = () => {
+        setNavMode('TODAY');
+        if (state.todaysGames.length > 0 && !getTeamTodayGame(state.selectedTeam)) {
+          const firstGame = state.todaysGames[0];
+          state.selectedGameId = firstGame.id;
+          selectTeam(firstGame.home);
+        } else {
+          refreshAll();
+        }
+      };
+
+      btnAll.onclick = () => {
+        setNavMode('ALL_TEAMS');
+        refreshAll();
+      };
+
+      // 2. Division Filter Pills
+      document.querySelectorAll('.div-pill').forEach(pill => {
+        pill.onclick = () => {
+          state.selectedDivision = pill.dataset.div;
+          document.querySelectorAll('.div-pill').forEach(p => {
+            p.className = p === pill
+              ? 'div-pill px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer'
+              : 'div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer';
+          });
+          renderGamesOrTeamsList();
+        };
+      });
+
+      // 3. Search Input
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        const q = state.searchQuery.trim().toLowerCase();
+        if (q.length >= 2 && state.navMode === 'TODAY') {
+          const matchesToday = state.todaysGames.some(g => {
+            const teams = [g.away, g.home];
+            return teams.some(abbr =>
+              abbr.toLowerCase().includes(q) ||
+              getTeamMeta(abbr).name.toLowerCase().includes(q) ||
+              (state.playersByTeam[abbr] || []).some(p => p.name.toLowerCase().includes(q))
+            );
+          });
+          if (!matchesToday) {
+            setNavMode('ALL_TEAMS');
+          }
+        }
+        renderGamesOrTeamsList();
+        renderTeamRoster();
+      });
+
+      // 4. Opponent Selector
+      document.getElementById('opponentSelect').addEventListener('change', (e) => {
+        state.selectedOpponent = e.target.value;
+        renderCenterAnalytics();
+      });
+
+      // 5. Window Size Buttons
+      document.querySelectorAll('.win-btn').forEach(btn => {
+        btn.onclick = () => {
+          state.windowSize = Number(btn.dataset.win);
+          refreshAll();
+        };
+      });
+
+      // 6. Over/Under & Line Stepper
+      document.getElementById('btnSideOver').onclick = () => {
+        state.propSide = 'OVER';
+        renderCenterAnalytics();
+      };
+      document.getElementById('btnSideUnder').onclick = () => {
+        state.propSide = 'UNDER';
+        renderCenterAnalytics();
+      };
+      document.getElementById('btnLineMinus').onclick = () => {
+        state.customLine = Math.max(0.5, Number((state.customLine - 0.5).toFixed(1)));
+        renderCenterAnalytics();
+      };
+      document.getElementById('btnLinePlus').onclick = () => {
+        state.customLine = Number((state.customLine + 0.5).toFixed(1));
+        renderCenterAnalytics();
+      };
+
+      // 7. Combo Builder Actions
+      document.getElementById('btnAddToCombo').onclick = addCurrentPropToCombo;
+      document.getElementById('btnAutoTeamCombo').onclick = () => autoBuildTeamCombo(false);
+      document.getElementById('btnClearCombo').onclick = () => {
+        state.comboLegs = [];
+        renderComboBuilder();
+        showToast(t().toastClearedCombo);
+      };
+
+      // 8. Copy Combo Slip
+      document.getElementById('btnCopyCombo').onclick = () => {
+        const tr = t();
+        if (state.comboLegs.length === 0) {
+          showToast(tr.toastEmptyCopy);
+          return;
+        }
+        const lines = state.comboLegs.map(l => `• ${l.playerName} (${l.team}): ${l.side} ${l.line.toFixed(1)} ${l.statLabel}`);
+        const jointText = document.getElementById('jointHitPct').textContent;
+        const oddsText = document.getElementById('jointFairOdds').textContent;
+        const textToCopy = `${tr.slipHeader(state.comboLegs.length)}\n${lines.join('\n')}\n${tr.slipFooter(state.windowSize, jointText, oddsText)}`;
+
+        const ta = document.createElement('textarea');
+        ta.value = textToCopy;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(tr.toastCopiedSlip);
+      };
+
+      // 9. Mobile Combo Drawer Toggle
+      document.getElementById('btnMobileCombo').onclick = () => {
+        const drawer = document.getElementById('comboDrawerPanel');
+        drawer.classList.toggle('hidden');
+        drawer.classList.toggle('flex');
+        drawer.scrollIntoView({ behavior: 'smooth' });
+      };
+
+      // 10. Slate Editor Modal Controls
+      const slateModal = document.getElementById('slateEditorModal');
+      document.getElementById('btnOpenSlateEditor').onclick = () => {
+        renderSlateEditorModal();
+        slateModal.classList.remove('hidden');
+      };
+      document.getElementById('btnCloseSlateModal').onclick = () => slateModal.classList.add('hidden');
+
+      document.getElementById('btnSetZeroGames').onclick = () => {
+        state.todaysGames = [];
+        saveSlateToStorage();
+        applySlateAfterUpdate('srcZero');
+        showToast(t().toastZeroGames);
+      };
+
+      document.getElementById('btnRetryLiveSchedule').onclick = async () => {
+        await fetchLiveNBASchedule(true);
+        showToast(t().toastLiveDone(state.todaysGames.length));
+      };
+
+      document.getElementById('btnAddMatchupToSlate').onclick = () => {
+        const tr = t();
+        const away = document.getElementById('slateAwaySelect').value;
+        const home = document.getElementById('slateHomeSelect').value;
+        const time = document.getElementById('slateTimeInput').value.trim() || '02:30';
+        if (away === home) {
+          showToast(tr.toastDiffTeams);
+          return;
+        }
+        state.todaysGames.push({
+          id: `custom_${Date.now()}`,
+          away,
+          home,
+          time
+        });
+        saveSlateToStorage();
+        applySlateAfterUpdate('srcManual');
+        showToast(tr.toastAddedGame(away, home));
+      };
+
+      // 11. Catch-Up Sync Modal & Unified JSON Import
+      const syncModal = document.getElementById('syncModal');
+      document.getElementById('btnCatchUpSync').onclick = () => syncModal.classList.remove('hidden');
+      document.getElementById('btnCloseSyncModal').onclick = () => syncModal.classList.add('hidden');
+      document.getElementById('btnCopyPython').onclick = () => {
+        const code = document.getElementById('pythonScriptCode').textContent;
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(t().toastCopiedPython);
+      };
+
+      document.getElementById('fileJsonInput').addEventListener('change', (e) => {
+        const tr = t();
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const parsed = JSON.parse(evt.target.result);
+            if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
+
+            const playersMap = parsed.players && typeof parsed.players === 'object' ? parsed.players : parsed;
+            Object.keys(playersMap).forEach(teamKey => {
+              if (Array.isArray(playersMap[teamKey])) {
+                state.playersByTeam[teamKey] = playersMap[teamKey];
+              }
+            });
+
+            if (Array.isArray(parsed.todays_games)) {
+              state.todaysGames = parsed.todays_games;
+              saveSlateToStorage();
+              applySlateAfterUpdate(`data.json (${parsed.date || getTodayDateString()})`);
+            } else {
+              refreshAll();
+            }
+            showToast(tr.toastImportedJson(file.name));
+          } catch (err) {
+            showToast(tr.toastJsonError);
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', async () => {
+      bindEvents();
+      autoBuildTeamCombo(true);
+      refreshAll();
+      await fetchLiveNBASchedule(false);
+    });
+  </script>
+</body>
+</html>
