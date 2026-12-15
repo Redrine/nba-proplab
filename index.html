@@ -2700,7 +2700,7 @@ const q = state.searchQuery.trim().toLowerCase();
             return;
           }
 
-          try {
+         try {
             const playersMap =
               (parsed.playersByTeam && typeof parsed.playersByTeam === 'object' && parsed.playersByTeam) ||
               (parsed.players && typeof parsed.players === 'object' && parsed.players) ||
@@ -2723,7 +2723,21 @@ const q = state.searchQuery.trim().toLowerCase();
                 }
               }
             });
-    }
+
+            if (Array.isArray(parsed.todays_games)) {
+              state.todaysGames = parsed.todays_games;
+              saveSlateToStorage();
+              applySlateAfterUpdate(`data.json (${parsed.date || getTodayDateString()})`);
+            } else {
+              refreshAll();
+            }
+
+            showToast(tr.toastImportedJson(file.name));
+          } catch (applyErr) {
+            console.error('Error applying imported data:', applyErr);
+            refreshAll();
+            showToast(tr.toastImportedJson(file.name));
+          }
 
     // Boot Application
     window.addEventListener('DOMContentLoaded', async () => {
