@@ -1,148 +1,180 @@
 import json
-import requests
+import time
+import urllib.request
+from datetime import datetime, timezone
 
-HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/124.0.0.0 Safari/537.36"
-    ),
-    "Accept": "application/json",
-    "Referer": "https://www.espn.com/",
-}
+TEAMS_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams"
+ROSTER_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/{team_id}/roster"
+GAMELOG_URL = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/{player_id}/gamelog"
 
 
-def update_nba_data():
-    teams_url = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams?limit=50"
-    print("Ανάκτηση ομάδων από το ESPN API...")
+def fetch_json(url: str, retries: int = 2) -> dict:
+    headers = {"User-Agent": "Mozilla/5.0"}
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:
+            if attempt == retries:
+                print(f"[WARN] Failed to fetch {url}: {exc}")
+                return {}
+            time.sleep(1.0)
+    return {}
 
-    resp = requests.get(teams_url, headers=HEADERS, timeout=20)
-    if resp.status_code != 200:
-        print(f"Σφάλμα κατά τη λήψη των ομάδων: HTTP {resp.status_code}")
-        return
 
-    teams_raw = resp.json()
-
-    data_json = {
-        "teams": [],
-        "playersByTeam": {},
-        "games": [],
-        "gamePlayers": {},
-    }
-
+def parse_num(val, default=0):
+    if val is None or val == "" or val == "-":
+        return default
     try:
-        teams_array = (
-            teams_raw.get("sports", [])[0]
-            .get("leagues", [])[0]
-            .get("teams", [])
-        )
-    except (IndexError, KeyError) as e:
-        print(f"Σφάλμα δομής δεδομένων JSON: {e}")
-        return
+        clean = str(val).strip().replace("+", "")
+        if "." in clean:
+            return float(clean)
+        return int(clean)
+    except Exception:
+        return default
 
-    total_players = 0
 
-    for item in teams_array:
-        team = item.get("team", {})
-        team_id = team.get("id")
-        team_abbrev = team.get("abbreviation")
-        team_name = team.get("displayName")
+def extract_logs_from_gamelog(raw_gl: dict, limit: int = 20) -> list:
+    logs = []
+    if not isinstance(raw_gl, dict):
+        return logs
 
-        if not team_abbrev:
+    labels = raw_gl.get("labels") or raw_gl.get("names") or []
+    labels_upper = [str(x).upper() for x in labels]
+
+    events = raw_gl.get("events")
+    if isinstance(events, dict):
+        event_items = list(events.values())
+    elif isinstance(events, list):
+        event_items = events
+    else:
+        event_items = []
+
+    for ev in event_items[:limit]:
+        if not isinstance(ev, dict):
             continue
 
-        logos = team.get("logos", [])
-        logo_url = logos[0].get("href", "") if logos else ""
+        opponent_obj = ev.get("opponent") or {}
+        opp_abbr = (
+            opponent_obj.get("abbreviation")
+            or opponent_obj.get("shortDisplayName")
+            or "OPP"
+        )
+        home_away = "@" if ev.get("atVs") == "@" else "vs"
 
-        data_json["teams"].append({
-            "id": team_id,
-            "abbreviation": team_abbrev,
-            "name": team_name,
-            "logo": logo_url,
+        game_result_str = str(ev.get("gameResult") or "").strip()
+        won = None
+        if game_result_str.upper().startswith("W"):
+            won = True
+        elif game_result_str.upper().startswith("L"):
+            won = False
+
+        stats_list = ev.get("stats") or []
+        stat_map = {}
+        for idx, val in enumerate(stats_list):
+            if idx < len(labels_upper):
+                stat_map[labels_upper[idx]] = val
+
+        min_val = parse_num(stat_map.get("MIN"), 0)
+        pts_val = parse_num(stat_map.get("PTS"), 0)
+        reb_val = parse_num(stat_map.get("REB"), 0)
+        ast_val = parse_num(stat_map.get("AST"), 0)
+        stl_val = parse_num(stat_map.get("STL"), 0)
+        blk_val = parse_num(stat_map.get("BLK"), 0)
+        tov_val = parse_num(stat_map.get("TO") or stat_map.get("TOV"), 0)
+
+        tpm_raw = stat_map.get("3PM") or stat_map.get("FG3M") or "0"
+        if "-" in str(tpm_raw):
+            tpm_val = parse_num(str(tpm_raw).split("-")[0], 0)
+        else:
+            tpm_val = parse_num(tpm_raw, 0)
+
+        fg_raw = stat_map.get("FG") or stat_map.get("FGM") or "0"
+        if "-" in str(fg_raw):
+            fgm_val = parse_num(str(fg_raw).split("-")[0], 0)
+        else:
+            fgm_val = parse_num(fg_raw, 0)
+
+        fg2m_val = max(0, fgm_val - tpm_val)
+
+        logs.append({
+            "opp": str(opp_abbr).upper(),
+            "ha": home_away,
+            "won": won,
+            "result": game_result_str,
+            "min": min_val,
+            "pts": pts_val,
+            "reb": reb_val,
+            "ast": ast_val,
+            "stl": stl_val,
+            "blk": blk_val,
+            "tov": tov_val,
+            "fg2m": fg2m_val,
+            "tpm": tpm_val,
         })
 
-        roster_url = (
-            f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/{team_id}/roster"
-        )
-        print(f"Λήψη ρόστερ για: {team_name} ({team_abbrev})...")
+    return logs
 
-        roster_resp = requests.get(roster_url, headers=HEADERS, timeout=20)
+
+def main():
+    teams_data = fetch_json(TEAMS_URL)
+    sports = teams_data.get("sports") or []
+    leagues = sports[0].get("leagues") if sports else []
+    teams_raw = leagues[0].get("teams") if leagues else []
+
+    players_by_team = {}
+
+    for item in teams_raw:
+        team_info = item.get("team") or {}
+        team_id = str(team_info.get("id") or "")
+        abbr = str(team_info.get("abbreviation") or "").upper()
+        if not team_id or not abbr:
+            continue
+
+        print(f"Fetching roster for {abbr}...")
+        roster_data = fetch_json(ROSTER_URL.format(team_id=team_id))
+        athletes = roster_data.get("athletes") or []
+
         team_players = []
+        for ath in athletes:
+            if not isinstance(ath, dict):
+                continue
+            player_id = str(ath.get("id") or "")
+            name = str(ath.get("fullName") or ath.get("displayName") or "").strip()
+            if not player_id or not name:
+                continue
 
-        if roster_resp.status_code == 200:
-            roster_data = roster_resp.json()
-            athletes = list(roster_data.get("athletes", []))
+            pos_obj = ath.get("position") or {}
+            pos_abbr = str(pos_obj.get("abbreviation") or "")
+            jersey = str(ath.get("jersey") or "")
 
-            if not athletes and "groups" in roster_data:
-                for group in roster_data["groups"]:
-                    athletes.extend(group.get("athletes", []))
+            gl_data = fetch_json(GAMELOG_URL.format(player_id=player_id))
+            logs = extract_logs_from_gamelog(gl_data, limit=20)
 
-            for athlete in athletes:
-                p_id = athlete.get("id")
-                p_name = athlete.get("displayName") or athlete.get("fullName") or "Unknown"
-                pos_obj = athlete.get("position") or {}
-                p_pos = pos_obj.get("abbreviation") or pos_obj.get("name") or "-"
-                p_jersey = athlete.get("jersey", "")
-
-                team_players.append({
-                    "id": p_id,
-                    "name": p_name,
-                    "pos": p_pos,
-                    "position": pos_obj.get("name", p_pos),
-                    "jersey": p_jersey,
-                    "averages": {"pts": "-", "reb": "-", "ast": "-"},
-                })
-                total_players += 1
-        else:
-            print(f"Προειδοποίηση ρόστερ {team_abbrev}: HTTP {roster_resp.status_code}")
-
-        data_json["playersByTeam"][team_abbrev] = team_players
-
-    # Ανάκτηση σημερινών αγώνων από ESPN Scoreboard
-    scoreboard_url = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
-    sb_resp = requests.get(scoreboard_url, headers=HEADERS, timeout=20)
-    if sb_resp.status_code == 200:
-        sb_data = sb_resp.json()
-        for ev in sb_data.get("events", []):
-            ev_id = str(ev.get("id", ""))
-            competitions = ev.get("competitions", [])
-            comp = competitions[0] if competitions else {}
-            competitors = comp.get("competitors", [])
-
-            home_abbr = ""
-            away_abbr = ""
-            for c in competitors:
-                abbr = (c.get("team") or {}).get("abbreviation", "")
-                if c.get("homeAway") == "home":
-                    home_abbr = abbr
-                elif c.get("homeAway") == "away":
-                    away_abbr = abbr
-
-            data_json["games"].append({
-                "id": ev_id,
-                "name": ev.get("name", ""),
-                "date": ev.get("date", ""),
-                "away": away_abbr,
-                "home": home_abbr,
+            team_players.append({
+                "id": player_id,
+                "name": name,
+                "pos": pos_abbr,
+                "jersey": jersey,
+                "logs": logs,
             })
 
-            combined = []
-            if away_abbr and away_abbr in data_json["playersByTeam"]:
-                combined.extend(data_json["playersByTeam"][away_abbr])
-            if home_abbr and home_abbr in data_json["playersByTeam"]:
-                combined.extend(data_json["playersByTeam"][home_abbr])
-            if ev_id:
-                data_json["gamePlayers"][ev_id] = combined
+            time.sleep(0.08)
 
-    output_filename = "data.json"
-    with open(output_filename, "w", encoding="utf-8") as f:
-        json.dump(data_json, f, ensure_ascii=False, indent=2)
+        players_by_team[abbr] = team_players
+        print(f"Done {abbr}: {len(team_players)} players")
 
-    print(
-        f"\nΕπιτυχής ενημέρωση! {len(data_json['teams'])} ομάδες, "
-        f"{len(data_json['games'])} αγώνες και {total_players} παίκτες στο {output_filename}."
-    )
+    output = {
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "playersByTeam": players_by_team,
+    }
+
+    with open("data.json", "w", encoding="utf-8") as f:
+        json.dump(output, f, ensure_ascii=False, indent=2)
+
+    print("Saved data.json successfully!")
 
 
 if __name__ == "__main__":
-    update_nba_data()
+    main()
