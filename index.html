@@ -2660,7 +2660,10 @@ const q = state.searchQuery.trim().toLowerCase();
             const parsed = JSON.parse(evt.target.result);
             if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
 
-            const playersMap = parsed.players && typeof parsed.players === 'object' ? parsed.players : parsed;
+           const playersMap =
+  (parsed.playersByTeam && typeof parsed.playersByTeam === 'object' && parsed.playersByTeam) ||
+  (parsed.players && typeof parsed.players === 'object' && parsed.players) ||
+  parsed;
             Object.keys(playersMap).forEach(teamKey => {
               if (Array.isArray(playersMap[teamKey])) {
                 state.playersByTeam[teamKey] = playersMap[teamKey];
