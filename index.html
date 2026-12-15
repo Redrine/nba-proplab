@@ -1931,8 +1931,72 @@ print(f"Saved data.json -> Today games: {len(todays_games)}")</pre>
       } else {
         switchBox.classList.add('hidden');
       }
+const q = state.searchQuery.trim().toLowerCase();
+      const rawRoster =
+        (state.playersByTeam && state.playersByTeam[state.selectedTeam]) || [];
 
-      const q = state.searchQuery.trim().toLowerCase();
+      const roster = rawRoster.filter(p =>
+        !q ||
+        (p.name && p.name.toLowerCase().includes(q)) ||
+        teamMeta.abbr.toLowerCase().includes(q) ||
+        teamMeta.name.toLowerCase().includes(q)
+      );
+
+      container.innerHTML = '';
+
+      if (!roster.length) {
+        container.innerHTML = `
+          <div class="p-3 rounded-xl bg-bgBase border border-borderSubtle text-xs text-slate-400 text-center">
+            Δεν βρέθηκαν παίκτες για την ομάδα ${teamMeta.abbr} στο data.json.
+          </div>
+        `;
+        return;
+      }
+
+      roster.forEach((player, idx) => {
+        const playerId = player.id || `${teamMeta.abbr}-${player.name}-${idx}`;
+        const avgs = player.averages || {};
+        const pts = avgs.pts ?? player.pts ?? '-';
+        const reb = avgs.reb ?? player.reb ?? '-';
+        const ast = avgs.ast ?? player.ast ?? '-';
+        const avgStat = avgs[state.selectedStat] ?? player[state.selectedStat] ?? pts;
+        const posLabel = player.pos || '-';
+
+        const isSelected = (state.selectedPlayerId && player.id === state.selectedPlayerId) ||
+          (!state.selectedPlayerId && idx === 0);
+
+        const btn = document.createElement('button');
+        btn.className = `w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between cursor-pointer ${
+          isSelected
+            ? 'bg-gradient-to-r from-blue-600/25 to-emerald-600/15 border-blue-500/60 text-white shadow'
+            : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-300'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-lg bg-bgCard border border-borderSubtle flex items-center justify-center font-mono text-[11px] font-bold text-blue-300 shrink-0">
+              ${posLabel}
+            </span>
+            <div class="truncate">
+              <div class="text-xs font-bold truncate ${isSelected ? 'text-white' : 'text-slate-200'}">${player.name}</div>
+              <div class="text-[10px] text-slate-400 font-mono">
+                ${pts}P • ${reb}R • ${ast}A
+              </div>
+            </div>
+          </div>
+          <div class="text-right shrink-0 ml-2">
+            <span class="block font-mono text-xs font-extrabold ${isSelected ? 'text-emerald-400' : 'text-slate-300'}">${avgStat}</span>
+            <span class="text-[9px] uppercase text-slate-500 font-bold">${tr.avgPrefix} ${state.selectedStat.toUpperCase()}</span>
+          </div>
+        `;
+        btn.onclick = () => {
+          state.selectedPlayerId = playerId;
+          if (typeof getDefaultLine === 'function') {
+            state.customLine = getDefaultLine(player, state.selectedStat);
+          }
+          refreshAll();
+        };
+        container.appendChild(btn);
+      });
       const roster = (state.playersByTeam[state.selectedTeam] || []).filter(p =>
         !q || p.name.toLowerCase().includes(q) || teamMeta.abbr.toLowerCase().includes(q) || teamMeta.name.toLowerCase().includes(q)
       );
