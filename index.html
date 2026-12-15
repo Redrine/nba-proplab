@@ -1997,12 +1997,12 @@ const q = state.searchQuery.trim().toLowerCase();
         };
         container.appendChild(btn);
       });
-      const roster = (state.playersByTeam[state.selectedTeam] || []).filter(p =>
+      const filteredRoster = (state.playersByTeam[state.selectedTeam] || []).filter(p =>
         !q || p.name.toLowerCase().includes(q) || teamMeta.abbr.toLowerCase().includes(q) || teamMeta.name.toLowerCase().includes(q)
       );
 
       container.innerHTML = '';
-      roster.forEach(player => {
+      filteredRoster.forEach(player => {
         const isSelected = player.id === state.selectedPlayerId;
         const avgStat = player.averages[state.selectedStat];
         const btn = document.createElement('button');
