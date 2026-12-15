@@ -2708,33 +2708,21 @@ const q = state.searchQuery.trim().toLowerCase();
 
             Object.keys(playersMap).forEach((teamKey) => {
               if (Array.isArray(playersMap[teamKey])) {
-                state.playersByTeam[teamKey] = playersMap[teamKey]
+                const normKey = normalizeTeamAbbr(teamKey);
+                const mappedPlayers = playersMap[teamKey]
                   .filter((p) => p && typeof p === 'object')
                   .map((p, idx) => ({
                     ...p,
-                    id: p.id ?? `${teamKey}-${idx}`,
+                    id: p.id ?? `${normKey || teamKey}-${idx}`,
                     logs: Array.isArray(p.logs) ? p.logs : [],
                   }));
+
+                state.playersByTeam[normKey] = mappedPlayers;
+                if (normKey !== teamKey) {
+                  state.playersByTeam[teamKey] = mappedPlayers;
+                }
               }
             });
-
-            if (Array.isArray(parsed.todays_games)) {
-              state.todaysGames = parsed.todays_games;
-              saveSlateToStorage();
-              applySlateAfterUpdate(`data.json (${parsed.date || getTodayDateString()})`);
-            } else {
-              refreshAll();
-            }
-
-            showToast(tr.toastImportedJson(file.name));
-          } catch (applyErr) {
-            console.error('Error applying imported data:', applyErr);
-            refreshAll();
-            showToast(tr.toastImportedJson(file.name));
-          }
-        };
-        reader.readAsText(file);
-      });
     }
 
     // Boot Application
