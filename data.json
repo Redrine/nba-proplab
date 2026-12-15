@@ -1,5 +1,5 @@
 {
-  "updatedAtUtc": "2026-12-15T18:57:40.445198+00:00",
+  "updatedAtUtc": "2026-12-15T19:18:29.007661+00:00",
   "todaysGames": [],
   "teams": [
     {
@@ -153,5 +153,40 @@
       "div": "Southeast"
     }
   ],
-  "note": "Populate player logs and defensive metrics from your data source in this script."
+  "playersByTeam": {
+    "ATL": [],
+    "BOS": [],
+    "BKN": [],
+    "CHA": [],
+    "CHI": [],
+    "CLE": [],
+    "DAL": [],
+    "DEN": [],
+    "DET": [],
+    "GSW": [],
+    "HOU": [],
+    "IND": [],
+    "LAC": [],
+    "LAL": [],
+    "MEM": [],
+    "MIA": [],
+    "MIL": [],
+    "MIN": [],
+    "NOP": [],
+    "NYK": [],
+    "OKC": [],
+    "ORL": [],
+    "PHI": [],
+    "PHX": [],
+    "POR": [],
+    "SAC": [],
+    "SAS": [],
+    "TOR": [],
+    "UTA": [],
+    "WAS": []
+  },
+  "gamePlayers": {
+    "401910115": [],
+    "401910116": []
+  }
 }
