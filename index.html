@@ -349,14 +349,38 @@
               <p class="text-[11px] text-slate-400 truncate">Παίκτες • Νίκες • Χάντικαπ • Σύνολα</p>
             </div>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button id="btnSuggestCombo" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-[11px] font-extrabold text-amber-300 transition cursor-pointer" title="Πρόταση 2–8 δυνατών props κοντά στον μέσο όρο από τα σημερινά ματς">
-              ✨ Πρόταση (2–8)
-            </button>
-            <button id="btnClearCombo" class="text-[11px] font-semibold text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg hover:bg-rose-500/10 transition cursor-pointer">
-              Καθαρισμός
-            </button>
+          <button id="btnClearCombo" class="text-[11px] font-semibold text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg hover:bg-rose-500/10 transition cursor-pointer shrink-0">
+            Καθαρισμός
+          </button>
+        </div>
+
+        <!-- SMART SUGGESTION CONTROLS: COUNT (2-15) + SINGLE PLAYER MODE -->
+        <div class="bg-bgBase/90 border border-amber-500/25 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="suggestCountSelect" class="text-[11px] font-bold text-amber-300">Πλήθος πρότασης:</label>
+            <select id="suggestCountSelect" class="bg-bgCard border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-extrabold text-amber-300 outline-none focus:border-amber-400 cursor-pointer">
+              <option value="2">2 props</option>
+              <option value="3">3 props</option>
+              <option value="4">4 props</option>
+              <option value="5">5 props</option>
+              <option value="6" selected>6 props</option>
+              <option value="7">7 props</option>
+              <option value="8">8 props</option>
+              <option value="9">9 props</option>
+              <option value="10">10 props</option>
+              <option value="12">12 props</option>
+              <option value="15">15 props</option>
+            </select>
           </div>
+
+          <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-200 cursor-pointer select-none">
+            <input id="onlySelectedPlayerCheck" type="checkbox" class="rounded border-borderSubtle bg-bgCard text-amber-400 focus:ring-0 cursor-pointer" />
+            <span id="onlySelectedPlayerLabel" class="truncate">Μόνο ο επιλεγμένος παίκτης</span>
+          </label>
+
+          <button id="btnSuggestCombo" class="w-full py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs font-extrabold text-amber-200 transition cursor-pointer">
+            ✨ Δημιουργία Πρότασης Combo
+          </button>
         </div>
 
         <div id="comboLegsContainer" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
@@ -472,6 +496,8 @@
       windowSize: 10,
       propSide: 'OVER',
       customLine: 0.5,
+      suggestCount: 6,
+      onlySelectedPlayer: false,
       comboLegs: [],
       isSyncing: false,
       lastSyncedAt: null
@@ -1389,7 +1415,6 @@
         if (safeAvg >= 1.5) candidates.add(1.5);
         if (safeAvg >= 2.4) candidates.add(2.5);
       } else {
-        // Μόνο όρια κοντά στον μέσο όρο (±15% περίπου), αποφεύγοντας τεχνητά χαμηλά lines
         const baseHalf = Math.floor(safeAvg) + 0.5;
         const rawSteps = [
           baseHalf - 2.0,
@@ -1411,60 +1436,73 @@
     }
 
     function suggestComboFromSlate() {
-      const slateTeams = new Set();
-      state.todaysGames.forEach(g => {
-        if (g.away) slateTeams.add(g.away);
-        if (g.home) slateTeams.add(g.home);
-      });
+      const targetCount = Math.max(2, Math.min(15, Number(state.suggestCount) || 6));
+      const activePlayer = getActivePlayer();
+      const singlePlayerMode = Boolean(state.onlySelectedPlayer && activePlayer);
 
-      const targetTeams = slateTeams.size > 0
-        ? Array.from(slateTeams)
-        : ALL_30_TEAMS.map(t => t.abbr);
+      if (state.onlySelectedPlayer && !activePlayer) {
+        showToast('Επίλεξε πρώτα έναν παίκτη.');
+        return;
+      }
 
-      const evalWindow = Math.max(10, Math.min(20, state.windowSize >= 10 ? state.windowSize : 15));
+      let candidatePlayers = [];
+      if (singlePlayerMode) {
+        candidatePlayers = [activePlayer];
+      } else {
+        const slateTeams = new Set();
+        state.todaysGames.forEach(g => {
+          if (g.away) slateTeams.add(g.away);
+          if (g.home) slateTeams.add(g.home);
+        });
+        const targetTeams = slateTeams.size > 0
+          ? Array.from(slateTeams)
+          : ALL_30_TEAMS.map(t => t.abbr);
+
+        targetTeams.forEach(teamAbbr => {
+          (state.playersByTeam[teamAbbr] || []).forEach(p => candidatePlayers.push(p));
+        });
+      }
+
+      const evalWindow = Math.max(5, Math.min(30, state.windowSize || 10));
       const candidates = [];
 
-      targetTeams.forEach(teamAbbr => {
-        const roster = state.playersByTeam[teamAbbr] || [];
-        roster.forEach(player => {
-          const pLogs = filterLogsByLocation(player.logs || []).slice(0, evalWindow);
-          if (pLogs.length < 6) return;
+      candidatePlayers.forEach(player => {
+        const pLogs = filterLogsByLocation(player.logs || []).slice(0, evalWindow);
+        if (pLogs.length < 4) return;
 
-          STAT_CONFIGS.forEach(sc => {
-            const vals = pLogs.map(g => g[sc.key] ?? 0);
-            const winAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
-            if (winAvg < 0.8) return;
+        STAT_CONFIGS.forEach(sc => {
+          const vals = pLogs.map(g => g[sc.key] ?? 0);
+          const winAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
+          if (winAvg < 0.7) return;
 
-            const linesToTest = getRealisticCandidateLines(winAvg, sc.key);
-            linesToTest.forEach(line => {
-              ['OVER', 'UNDER'].forEach(side => {
-                // Κρατάμε κατεύθυνση φυσική σε σχέση με τον μέσο όρο
-                if (side === 'OVER' && line > winAvg * 1.12) return;
-                if (side === 'UNDER' && line < winAvg * 0.88) return;
+          const linesToTest = getRealisticCandidateLines(winAvg, sc.key);
+          linesToTest.forEach(line => {
+            ['OVER', 'UNDER'].forEach(side => {
+              if (side === 'OVER' && line > winAvg * 1.15) return;
+              if (side === 'UNDER' && line < winAvg * 0.85) return;
 
-                const hits = vals.filter(v => side === 'OVER' ? v > line : v < line).length;
-                const rate = hits / vals.length;
-                if (rate < 0.7) return;
+              const hits = vals.filter(v => side === 'OVER' ? v > line : v < line).length;
+              const rate = hits / vals.length;
+              const minRate = singlePlayerMode ? 0.6 : 0.7;
+              if (rate < minRate) return;
 
-                // Μικρό bonus σε όρια πολύ κοντά στον μέσο όρο
-                const closeness = 1 - Math.min(0.25, Math.abs(line - winAvg) / Math.max(1, winAvg));
-                const score = rate * 100 + closeness * 8 + Math.min(6, vals.length * 0.3);
+              const closeness = 1 - Math.min(0.25, Math.abs(line - winAvg) / Math.max(1, winAvg));
+              const score = rate * 100 + closeness * 8 + Math.min(6, vals.length * 0.3);
 
-                candidates.push({
-                  id: `p_${player.id}_${sc.key}_${side}_${line}`,
-                  kind: 'player',
-                  playerId: player.id,
-                  playerName: player.name,
-                  team: player.team,
-                  statKey: sc.key,
-                  statLabel: sc.label,
-                  side,
-                  line,
-                  rate,
-                  hits,
-                  total: vals.length,
-                  score
-                });
+              candidates.push({
+                id: `p_${player.id}_${sc.key}_${side}_${line}`,
+                kind: 'player',
+                playerId: player.id,
+                playerName: player.name,
+                team: player.team,
+                statKey: sc.key,
+                statLabel: sc.label,
+                side,
+                line,
+                rate,
+                hits,
+                total: vals.length,
+                score
               });
             });
           });
@@ -1475,9 +1513,16 @@
 
       const picked = [];
       const usedPlayers = new Set();
+      const usedStatKeys = new Set();
+
       for (const item of candidates) {
-        if (usedPlayers.has(item.playerId)) continue;
-        usedPlayers.add(item.playerId);
+        if (singlePlayerMode) {
+          if (usedStatKeys.has(item.statKey)) continue;
+          usedStatKeys.add(item.statKey);
+        } else {
+          if (usedPlayers.has(item.playerId)) continue;
+          usedPlayers.add(item.playerId);
+        }
         picked.push({
           id: item.id,
           kind: item.kind,
@@ -1489,17 +1534,21 @@
           side: item.side,
           line: item.line
         });
-        if (picked.length >= 8) break;
+        if (picked.length >= targetCount) break;
       }
 
       if (picked.length < 2) {
-        showToast('Δεν βρέθηκαν αρκετά props (2–8) με τα τρέχοντα δεδομένα/φίλτρα.');
+        showToast(singlePlayerMode
+          ? `Δεν βρέθηκαν αρκετά σταθερά props για ${activePlayer.name} στο L${evalWindow}.`
+          : 'Δεν βρέθηκαν αρκετά props με τα τρέχοντα δεδομένα/φίλτρα.');
         return;
       }
 
       state.comboLegs = picked;
       renderCombo();
-      showToast(`Προτάθηκαν ${picked.length} επιλογές κοντά στον μέσο όρο.`);
+      showToast(singlePlayerMode
+        ? `Προτάθηκαν ${picked.length} props για ${activePlayer.name} (L${evalWindow}).`
+        : `Προτάθηκαν ${picked.length} επιλογές κοντά στον μέσο όρο.`);
     }
 
     function addCurrentPlayerLegToCombo() {
@@ -1568,6 +1617,14 @@
     }
 
     function renderCombo() {
+      const activePlayer = getActivePlayer();
+      const playerLabelEl = document.getElementById('onlySelectedPlayerLabel');
+      if (playerLabelEl) {
+        playerLabelEl.textContent = activePlayer
+          ? `Μόνο ${activePlayer.name} (L${state.windowSize})`
+          : 'Μόνο ο επιλεγμένος παίκτης';
+      }
+
       const container = document.getElementById('comboLegsContainer');
       document.getElementById('mobileComboBadge').textContent = state.comboLegs.length;
       document.getElementById('comboWindowLabel').textContent = `${getLocationLabel()} • L${state.windowSize}`;
@@ -1576,7 +1633,7 @@
       if (state.comboLegs.length === 0) {
         container.innerHTML = `
           <div class="bg-bgBase border border-dashed border-borderSubtle rounded-xl p-4 text-center text-xs text-slate-400">
-            Πρόσθεσε <strong>Player Props</strong>, <strong>Νίκη / Χάντικαπ / Πόντους Ομάδας</strong> ή πάτησε <strong>✨ Πρόταση (2–8)</strong>.
+            Πρόσθεσε <strong>Player Props</strong>, <strong>Νίκη / Χάντικαπ / Πόντους Ομάδας</strong> ή επίλεξε πλήθος & πάτησε <strong>✨ Δημιουργία Πρότασης Combo</strong>.
           </div>
         `;
         document.getElementById('jointHitPct').textContent = '—';
@@ -1740,6 +1797,14 @@
       });
 
       document.getElementById('btnAddBarTeamToCombo').onclick = addBarTeamLegToCombo;
+
+      document.getElementById('suggestCountSelect').addEventListener('change', (e) => {
+        state.suggestCount = Number(e.target.value) || 6;
+      });
+
+      document.getElementById('onlySelectedPlayerCheck').addEventListener('change', (e) => {
+        state.onlySelectedPlayer = Boolean(e.target.checked);
+      });
 
       document.getElementById('btnSuggestCombo').onclick = suggestComboFromSlate;
 
