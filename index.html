@@ -445,7 +445,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v5';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v6';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -961,91 +961,94 @@
       });
     }
 
-    async function syncRealBoxScoresFromAPI({ daysBack = 55, onlyNew = false, silentToast = false } = {}) {
+    async function syncRealBoxScoresFromAPI({ daysBack = 45, onlyNew = false, silentToast = false } = {}) {
       if (state.isSyncing) return;
       state.isSyncing = true;
       const btn = document.getElementById('btnSyncRealStats');
       btn.disabled = true;
       btn.textContent = onlyNew ? '⚡ Έλεγχος νέων ματς...' : '⏳ Φόρτωση Real Stats (έως L30)...';
 
-      const db = JSON.parse(JSON.stringify(state.playersByTeam || {}));
-      const teamLogsMap = JSON.parse(JSON.stringify(state.teamGameLogs || {}));
-      const knownIds = onlyNew ? getKnownEventIds(teamLogsMap) : new Set();
-      const candidateEventIds = new Set();
+      try {
+        const db = JSON.parse(JSON.stringify(state.playersByTeam || {}));
+        const teamLogsMap = JSON.parse(JSON.stringify(state.teamGameLogs || {}));
+        const knownIds = onlyNew ? getKnownEventIds(teamLogsMap) : new Set();
+        const candidateEventIds = new Set();
 
-      for (let d = 0; d >= -daysBack; d--) {
-        const ymd = getNBASlateDateYYYYMMDD(d);
-        try {
-          const games = await fetchScoreboardForDate(ymd);
-          games.filter(g => g.isFinal || g.isLive).forEach(g => {
-            if (!onlyNew || !knownIds.has(String(g.id))) {
-              candidateEventIds.add(String(g.id));
+        for (let d = 0; d >= -daysBack; d--) {
+          const ymd = getNBASlateDateYYYYMMDD(d);
+          try {
+            const games = await fetchScoreboardForDate(ymd);
+            games.filter(g => g.isFinal || g.isLive).forEach(g => {
+              if (!onlyNew || !knownIds.has(String(g.id))) {
+                candidateEventIds.add(String(g.id));
+              }
+            });
+          } catch (e) {}
+        }
+
+        const eventIds = Array.from(candidateEventIds).slice(0, 220);
+        let loadedCount = 0;
+        const batchSize = 10;
+
+        for (let i = 0; i < eventIds.length; i += batchSize) {
+          const chunk = eventIds.slice(i, i + batchSize);
+          const results = await Promise.all(
+            chunk.map(id => fetchGameBoxScore(id).catch(() => null))
+          );
+          results.forEach(summary => {
+            if (summary) {
+              ingestSummaryIntoDatabase(summary, db, teamLogsMap);
+              loadedCount++;
             }
           });
-        } catch (e) {}
-      }
-
-      const eventIds = Array.from(candidateEventIds).slice(0, 260);
-      let loadedCount = 0;
-      const batchSize = 16;
-
-      for (let i = 0; i < eventIds.length; i += batchSize) {
-        const chunk = eventIds.slice(i, i + batchSize);
-        const results = await Promise.all(
-          chunk.map(id => fetchGameBoxScore(id).catch(() => null))
-        );
-        results.forEach(summary => {
-          if (summary) {
-            ingestSummaryIntoDatabase(summary, db, teamLogsMap);
-            loadedCount++;
-          }
-        });
-        btn.textContent = `⏳ Box Scores (${Math.min(i + batchSize, eventIds.length)}/${eventIds.length})`;
-      }
-
-      Object.keys(db).forEach(teamAbbr => {
-        db[teamAbbr].forEach(p => {
-          p.logs.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-          p.logs = p.logs.slice(0, 30);
-          recomputePlayerAverages(p);
-        });
-        db[teamAbbr].sort((a, b) => (b.averages.pts || 0) - (a.averages.pts || 0));
-      });
-
-      Object.keys(teamLogsMap).forEach(teamAbbr => {
-        teamLogsMap[teamAbbr].sort((a, b) => (b.ts || 0) - (a.ts || 0));
-        teamLogsMap[teamAbbr] = teamLogsMap[teamAbbr].slice(0, 30);
-      });
-
-      state.playersByTeam = db;
-      state.teamGameLogs = teamLogsMap;
-      state.lastSyncedAt = new Date().toLocaleTimeString('el-GR');
-      saveRealCache();
-
-      const currentRoster = state.playersByTeam[state.selectedTeam] || [];
-      if (!currentRoster.some(p => p.id === state.selectedPlayerId)) {
-        const nonEmptyTeam = ALL_30_TEAMS.find(t => (state.playersByTeam[t.abbr] || []).length > 0);
-        if (nonEmptyTeam) {
-          state.selectedTeam = nonEmptyTeam.abbr;
-          state.selectedPlayerId = state.playersByTeam[nonEmptyTeam.abbr][0].id;
+          btn.textContent = `⏳ Box Scores (${Math.min(i + batchSize, eventIds.length)}/${eventIds.length})`;
+          await new Promise(r => setTimeout(r, 15));
         }
-      }
 
-      const activeP = getActivePlayer();
-      if (activeP) {
-        state.customLine = getDefaultLine(activeP, state.selectedStat);
-      }
+        Object.keys(db).forEach(teamAbbr => {
+          db[teamAbbr].forEach(p => {
+            p.logs.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+            p.logs = p.logs.slice(0, 30);
+            recomputePlayerAverages(p);
+          });
+          db[teamAbbr].sort((a, b) => (b.averages.pts || 0) - (a.averages.pts || 0));
+        });
 
-      state.isSyncing = false;
-      btn.disabled = false;
-      btn.textContent = '⚡ Φόρτωση Real Stats (API)';
+        Object.keys(teamLogsMap).forEach(teamAbbr => {
+          teamLogsMap[teamAbbr].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+          teamLogsMap[teamAbbr] = teamLogsMap[teamAbbr].slice(0, 30);
+        });
 
-      document.getElementById('apiSyncSubtext').textContent =
-        `L5–L30 Real Box Scores (+${loadedCount} νέα σε αυτή τη φάση) • Ανανέωση: ${state.lastSyncedAt}`;
+        state.playersByTeam = db;
+        state.teamGameLogs = teamLogsMap;
+        state.lastSyncedAt = new Date().toLocaleTimeString('el-GR');
+        saveRealCache();
 
-      refreshAll();
-      if (!silentToast) {
-        showToast(`Ενημερώθηκαν πραγματικά stats (+${loadedCount} αγώνες).`);
+        const currentRoster = state.playersByTeam[state.selectedTeam] || [];
+        if (!currentRoster.some(p => p.id === state.selectedPlayerId)) {
+          const nonEmptyTeam = ALL_30_TEAMS.find(t => (state.playersByTeam[t.abbr] || []).length > 0);
+          if (nonEmptyTeam) {
+            state.selectedTeam = nonEmptyTeam.abbr;
+            state.selectedPlayerId = state.playersByTeam[nonEmptyTeam.abbr][0].id;
+          }
+        }
+
+        const activeP = getActivePlayer();
+        if (activeP) {
+          state.customLine = getDefaultLine(activeP, state.selectedStat);
+        }
+
+        document.getElementById('apiSyncSubtext').textContent =
+          `L5–L30 Real Box Scores (+${loadedCount} νέα σε αυτή τη φάση) • Ανανέωση: ${state.lastSyncedAt}`;
+
+        refreshAll();
+        if (!silentToast) {
+          showToast(`Ενημερώθηκαν πραγματικά stats (+${loadedCount} αγώνες).`);
+        }
+      } finally {
+        state.isSyncing = false;
+        btn.disabled = false;
+        btn.textContent = '⚡ Φόρτωση Real Stats (API)';
       }
     }
 
@@ -1834,7 +1837,7 @@
         const inp = document.getElementById('barTeamLineInput');
         inp.value = Number(((Number(inp.value) || 0) + 0.5).toFixed(1));
         updateTeamBarPreview();
-      });
+      };
 
       document.querySelectorAll('.team-preset-btn').forEach(btn => {
         btn.onclick = () => {
@@ -1894,7 +1897,7 @@
       };
 
       document.getElementById('btnSyncRealStats').onclick = async () => {
-        await syncRealBoxScoresFromAPI({ daysBack: 55, onlyNew: false });
+        await syncRealBoxScoresFromAPI({ daysBack: 45, onlyNew: false });
       };
     }
 
@@ -1917,7 +1920,7 @@
       refreshAll();
       await fetchScheduleAndResults();
       await syncRealBoxScoresFromAPI({
-        daysBack: hasCache ? 20 : 55,
+        daysBack: hasCache ? 16 : 45,
         onlyNew: hasCache,
         silentToast: true
       });
