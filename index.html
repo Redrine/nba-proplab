@@ -390,7 +390,6 @@
               <option value="BOTH_GAME">Και τις 2 ομάδες του ματς</option>
               <option value="AWAY_GAME">Μόνο φιλοξενούμενο ματς</option>
               <option value="HOME_GAME">Μόνο γηπεδούχο ματς</option>
-              <option value="CURRENT_TEAM">Μόνο τρέχουσα ομάδα</option>
             </select>
           </div>
 
@@ -556,18 +555,19 @@
       const awayOpt = sel.querySelector('option[value="AWAY_GAME"]');
       const homeOpt = sel.querySelector('option[value="HOME_GAME"]');
       const bothOpt = sel.querySelector('option[value="BOTH_GAME"]');
-      const currOpt = sel.querySelector('option[value="CURRENT_TEAM"]');
+      const autoOpt = sel.querySelector('option[value="AUTO"]');
 
-      if (g) {
+      if (state.navMode === 'TODAY' && g) {
+        if (autoOpt) autoOpt.textContent = `Αυτόματο (${g.away} & ${g.home})`;
         if (bothOpt) bothOpt.textContent = `Και τις 2 ομάδες (${g.away} & ${g.home})`;
         if (awayOpt) awayOpt.textContent = `Μόνο ${g.away} (Εκτός)`;
         if (homeOpt) homeOpt.textContent = `Μόνο ${g.home} (Εντός)`;
       } else {
-        if (bothOpt) bothOpt.textContent = 'Και τις 2 ομάδες του ματς';
-        if (awayOpt) awayOpt.textContent = 'Μόνο φιλοξενούμενο ματς';
-        if (homeOpt) homeOpt.textContent = 'Μόνο γηπεδούχο ματς';
+        if (autoOpt) autoOpt.textContent = `Αυτόματο (${state.selectedTeam})`;
+        if (bothOpt) bothOpt.textContent = g ? `Και τις 2 ομάδες (${g.away} & ${g.home})` : 'Και τις 2 ομάδες του ματς';
+        if (awayOpt) awayOpt.textContent = g ? `Μόνο ${g.away} (Εκτός)` : 'Μόνο φιλοξενούμενο ματς';
+        if (homeOpt) homeOpt.textContent = g ? `Μόνο ${g.home} (Εντός)` : 'Μόνο γηπεδούχο ματς';
       }
-      if (currOpt) currOpt.textContent = `Μόνο ${state.selectedTeam}`;
       sel.value = state.suggestScope;
     }
 
@@ -583,9 +583,6 @@
       }
       if (scope === 'HOME_GAME') {
         return g ? [g.home] : [state.selectedTeam];
-      }
-      if (scope === 'CURRENT_TEAM') {
-        return [state.selectedTeam];
       }
 
       // AUTO
