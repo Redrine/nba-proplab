@@ -1421,15 +1421,15 @@
       const safeAvg = Number(avg) || 0;
       if (safeAvg <= 0) return [];
       const candidates = new Set();
+      // Κατώτατο όριο: το πολύ 0.5 κάτω από τον μέσο όρο (π.χ. 6.5 -> >= 6.0, 5.8 -> >= 5.3 / πρακτικά 5.5+)
+      const minAllowedLine = Math.max(0.5, safeAvg - 0.5);
       const baseHalf = Math.floor(safeAvg) + 0.5;
-      // Κατώτατο όριο ~80% του μέσου όρου ώστε να μην πετάει τεχνητά χαμηλά lines
-      const minAllowedLine = Math.max(0.5, safeAvg * 0.80);
-      const rawSteps = [baseHalf - 1.0, baseHalf, baseHalf + 1.0];
+      const rawSteps = [baseHalf - 0.5, baseHalf, baseHalf + 0.5, baseHalf + 1.0, baseHalf + 1.5, baseHalf + 2.0];
 
       rawSteps.forEach(line => {
         if (line < minAllowedLine) return;
-        const maxDiff = ['fg3', 'fg2', 'tov'].includes(statKey) ? 1.2 : 1.8;
-        if (Math.abs(line - safeAvg) <= maxDiff) {
+        const maxAbove = ['fg3', 'fg2', 'tov'].includes(statKey) ? 2.5 : 4.5;
+        if (line <= safeAvg + maxAbove) {
           candidates.add(Number(line.toFixed(1)));
         }
       });
@@ -1486,14 +1486,12 @@
           const side = 'OVER';
 
           linesToTest.forEach(line => {
-            if (line > winAvg * 1.12) return;
-
             const hits = vals.filter(v => v > line).length;
             const rate = hits / vals.length;
-            const minRate = singlePlayerMode ? 0.6 : 0.7;
+            const minRate = singlePlayerMode ? 0.55 : 0.65;
             if (rate < minRate) return;
 
-            const closeness = 1 - Math.min(0.3, Math.abs(line - winAvg) / Math.max(1, winAvg));
+            const closeness = 1 - Math.min(0.4, Math.abs(line - winAvg) / Math.max(1, winAvg));
             // Χαμηλότατη προτεραιότητα στα TO ώστε να έρχονται τελευταία όταν υπάρχουν άλλες επιλογές
             const tovPenalty = sc.key === 'tov' ? -65 : 0;
             const score = rate * 100 + closeness * 10 + Math.min(6, vals.length * 0.3) + tovPenalty;
