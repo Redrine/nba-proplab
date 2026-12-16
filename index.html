@@ -1,578 +1,1673 @@
 <!DOCTYPE html>
-<html lang="el">
+<html lang="el" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PropLab NBA — Combo & Win Verification</title>
+  <title>PropLab NBA — L5–L30, Home/Away & Team Combo</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bgBase: '#090d16',
+            bgPanel: '#0f1623',
+            bgCard: '#151e30',
+            bgHover: '#1c273e',
+            borderSubtle: '#1f2b42',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #1f2b42; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334669; }
+    .tab-active {
+      background: linear-gradient(135deg, rgba(59,130,246,0.22), rgba(16,185,129,0.14));
+      border-color: rgba(59,130,246,0.55);
+      color: #ffffff;
+    }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
-  <!-- Header -->
-  <header class="sticky top-0 z-20 bg-slate-900/95 border-b border-slate-800 px-4 py-3">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+<body class="bg-bgBase text-slate-100 font-sans antialiased selection:bg-blue-500/30 selection:text-blue-200 overflow-x-hidden">
+
+  <!-- TOP BAR -->
+  <header class="sticky top-0 z-30 bg-bgPanel/95 backdrop-blur-md border-b border-borderSubtle px-4 py-3">
+    <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <h1 class="text-lg font-extrabold tracking-tight text-white">
-          PropLab <span class="text-blue-400">NBA</span>
-        </h1>
-        <span id="dataInfoBadge" class="text-xs px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">
-          Φόρτωση...
-        </span>
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">PropLab <span class="text-blue-400">NBA</span></h1>
+            <span id="slateStatusBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
+              <span id="slateStatusText">Αναμονή API...</span>
+            </span>
+          </div>
+          <p id="apiSyncSubtext" class="text-xs text-slate-400 hidden sm:block">L5–L30 • Εντός / Εκτός Έδρας • Player & Team Combo</p>
+        </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button id="reloadBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
-          Ανανέωση data.json
+        <button id="btnSyncRealStats" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white shadow-md shadow-emerald-600/20 transition cursor-pointer">
+          ⚡ Φόρτωση Real Stats (API)
         </button>
-        <label class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white cursor-pointer transition">
-          Εισαγωγή data.json
-          <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" />
-        </label>
+
+        <button id="btnRefreshSlate" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-md shadow-blue-600/20 transition cursor-pointer">
+          🔄 Ανανέωση Ματς & Σκορ
+        </button>
+
+        <button id="btnMobileCombo" class="xl:hidden relative px-3 py-2 rounded-xl bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-bold text-emerald-400 flex items-center gap-1.5 cursor-pointer">
+          <span>Combo</span>
+          <span id="mobileComboBadge" class="px-1.5 py-0.5 rounded-full bg-black/30 text-[11px]">0</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
-    <!-- Left: All Teams & Players (Regardless of today's slate) -->
-    <section class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">
-          Όλες οι Ομάδες
-        </h2>
-        <select id="teamSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white">
-        </select>
+  <!-- MAIN 3-COLUMN WORKSPACE -->
+  <main class="max-w-[1680px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 p-3 sm:p-4">
+
+    <!-- LEFT COLUMN: GAMES / ALL 30 TEAMS + ROSTER -->
+    <aside class="lg:col-span-4 xl:col-span-3 flex flex-col gap-3">
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-2.5 shadow-xl">
+        <div class="grid grid-cols-2 gap-1.5 p-1 bg-bgBase rounded-xl border border-borderSubtle">
+          <button id="modeTodayBtn" class="tab-active py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <span>🏀 Ματς / Σκορ</span>
+            <span id="todayGamesCount" class="px-1.5 py-0.5 text-[10px] rounded-md bg-slate-800 text-slate-300 font-mono">0</span>
+          </button>
+          <button id="modeAllTeamsBtn" class="py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <span>📋 Όλες (30)</span>
+          </button>
+        </div>
+
+        <div class="relative mt-2.5">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+          <input id="searchInput" type="text" placeholder="Αναζήτηση παίκτη ή ομάδας..." class="w-full bg-bgBase border border-borderSubtle focus:border-blue-500 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-100 placeholder-slate-500 outline-none transition" />
+        </div>
+
+        <div id="divisionFilterWrapper" class="hidden mt-2 flex gap-1 overflow-x-auto pb-1">
+          <button data-div="ALL" class="div-pill px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Όλες (30)</button>
+          <button data-div="Atlantic" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Atlantic</button>
+          <button data-div="Central" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Central</button>
+          <button data-div="Southeast" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Southeast</button>
+          <button data-div="Northwest" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Northwest</button>
+          <button data-div="Pacific" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Pacific</button>
+          <button data-div="Southwest" class="div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer">Southwest</button>
+        </div>
       </div>
 
-      <input
-        id="playerSearch"
-        type="text"
-        placeholder="Αναζήτηση παίκτη..."
-        class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-blue-500"
-      />
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-3 shadow-xl">
+        <div class="flex items-center justify-between mb-2">
+          <span id="selectorSectionTitle" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Αποτελέσματα & Πρόγραμμα</span>
+          <span id="selectorSubBadge" class="text-[11px] text-blue-400 font-medium">0 Ματς</span>
+        </div>
+        <div id="gamesOrTeamsContainer" class="max-h-[230px] overflow-y-auto space-y-1.5 pr-1"></div>
+      </div>
 
-      <div id="playersList" class="space-y-1.5 max-h-[540px] overflow-y-auto pr-1"></div>
-    </section>
-
-    <!-- Right: Prop + Team Win Combo Verifier -->
-    <section class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-5">
-      <!-- Selected Player Header -->
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 id="playerName" class="text-2xl font-extrabold text-white">-</h2>
-            <span id="playerMeta" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">-</span>
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-3 shadow-xl flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-2 gap-2">
+          <div class="min-w-0">
+            <h2 id="rosterTitle" class="text-xs font-extrabold uppercase tracking-wider text-white truncate">Παίκτες Ομάδας</h2>
+            <p id="rosterSubtitle" class="text-[11px] text-slate-400 truncate">Επίλεξε παίκτη για L5–L30</p>
           </div>
-          <p id="playerGamesCount" class="text-xs text-slate-400 mt-1">-</p>
+          <div id="matchupTeamSwitch" class="hidden flex items-center gap-1 bg-bgBase p-1 rounded-lg border border-borderSubtle shrink-0"></div>
         </div>
-        <div id="comboSummaryPill" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
-          Combo Επαλήθευση: -
+        <div id="playersListContainer" class="space-y-1.5 max-h-[430px] overflow-y-auto pr-1"></div>
+      </div>
+    </aside>
+
+    <!-- CENTER COLUMN: PLAYER PROPS + EASY TEAM WIN/SPREAD/TOTALS BAR + L5-L30 + LOGS -->
+    <section class="lg:col-span-8 xl:col-span-6 flex flex-col gap-4">
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div id="playerAvatar" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/30 to-emerald-600/25 border border-blue-500/40 flex items-center justify-center text-lg font-extrabold text-blue-300">
+              —
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="playerName" class="text-xl font-extrabold text-white tracking-tight">Επιλογή Παίκτη</h2>
+                <span id="playerPosBadge" class="px-2 py-0.5 text-xs font-bold rounded-md bg-bgCard border border-borderSubtle text-slate-300">—</span>
+                <span id="playerStatusBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                  REAL DATA
+                </span>
+              </div>
+              <p id="playerMetaLine" class="text-xs text-slate-400 mt-1">Φόρτωση δεδομένων από το API...</p>
+            </div>
+          </div>
+
+          <!-- HOME / AWAY FILTER -->
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-2">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1">Έδρα Ματς</span>
+            <div class="flex items-center gap-1">
+              <button data-loc="ALL" class="loc-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white transition cursor-pointer">Όλα</button>
+              <button data-loc="HOME" class="loc-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition cursor-pointer">Εντός</button>
+              <button data-loc="AWAY" class="loc-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition cursor-pointer">Εκτός</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAYER PROPS -->
+        <div class="mt-4 pt-4 border-t border-borderSubtle space-y-2.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Βασικά Props Παίκτη (PTS, REB, AST, STL, BLK, 3PM, 2PM, TO)</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5" id="basicStatTabs"></div>
+
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 pt-1">Συνδυαστικά Props Παίκτη</div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5" id="comboStatTabs"></div>
+        </div>
+
+        <!-- EASY TEAM WIN / SPREAD / TEAM & GAME TOTALS PANEL RIGHT BELOW PROPS -->
+        <div class="mt-4 pt-4 border-t border-borderSubtle/80 bg-bgBase/90 border border-borderSubtle rounded-2xl p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-mono text-xs font-extrabold" id="activeTeamAbbrLabel">DEN</span>
+              <span class="text-xs font-extrabold text-white">Νίκη, Χάντικαπ & Πόντοι Ομάδας / Αγώνα</span>
+            </div>
+            <span id="teamHitPreviewBadge" class="font-mono text-xs font-extrabold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+              —
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Αγορά</label>
+              <select id="barTeamMarketSelect" class="w-full bg-bgCard border border-borderSubtle rounded-xl px-2.5 py-2 text-xs font-bold text-white outline-none focus:border-blue-500 cursor-pointer">
+                <option value="win">Νίκη Ομάδας (ML)</option>
+                <option value="spread">Χάντικαπ Ομάδας</option>
+                <option value="team_pts">Πόντοι Ομάδας O/U</option>
+                <option value="game_total">Σύνολο Πόντων O/U</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Επιλογή</label>
+              <select id="barTeamSideSelect" class="w-full bg-bgCard border border-borderSubtle rounded-xl px-2.5 py-2 text-xs font-bold text-white outline-none focus:border-blue-500 cursor-pointer">
+                <option value="OVER">ΝΙΚΗ / ΚΑΛΥΨΗ / OVER</option>
+                <option value="UNDER">ΗΤΤΑ / ΚΟΝΤΡΑ / UNDER</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Όριο / Χάντικαπ</label>
+              <div class="flex items-center gap-1 bg-bgCard border border-borderSubtle rounded-xl px-1.5 py-1">
+                <button id="btnTeamLineMinus" class="w-7 h-7 rounded-lg bg-bgBase hover:bg-bgHover text-slate-200 font-bold text-xs cursor-pointer">-</button>
+                <input id="barTeamLineInput" type="number" step="0.5" value="0" class="w-full bg-transparent text-center font-mono text-xs font-extrabold text-amber-400 outline-none" />
+                <button id="btnTeamLinePlus" class="w-7 h-7 rounded-lg bg-bgBase hover:bg-bgHover text-slate-200 font-bold text-xs cursor-pointer">+</button>
+              </div>
+            </div>
+
+            <div class="flex items-end">
+              <button id="btnAddBarTeamToCombo" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-extrabold text-white shadow-md shadow-indigo-600/20 transition cursor-pointer">
+                + Στο Combo
+              </button>
+            </div>
+          </div>
+
+          <div id="teamQuickPresets" class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span class="text-[10px] text-slate-400 font-semibold mr-1">Γρήγορα όρια:</span>
+            <button data-preset="0" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">WIN (0)</button>
+            <button data-preset="-6.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">-6.5</button>
+            <button data-preset="-2.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">-2.5</button>
+            <button data-preset="+2.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">+2.5</button>
+            <button data-preset="+6.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">+6.5</button>
+            <button data-preset="112.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-amber-300 cursor-pointer">112.5</button>
+            <button data-preset="225.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-cyan-300 cursor-pointer">225.5</button>
+          </div>
         </div>
       </div>
 
-      <!-- Prop Selector (Single + Combos) -->
-      <div>
-        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-          Επιλογή Prop Παίκτη
-        </div>
-        <div id="propButtons" class="flex flex-wrap gap-1.5"></div>
-      </div>
+      <!-- CHART & L5-L30 CONTROLS -->
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex flex-wrap items-center gap-1 bg-bgBase p-1 rounded-xl border border-borderSubtle">
+            <button data-win="5" class="win-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">L5</button>
+            <button data-win="10" class="win-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow transition cursor-pointer">L10</button>
+            <button data-win="15" class="win-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">L15</button>
+            <button data-win="20" class="win-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">L20</button>
+            <button data-win="25" class="win-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">L25</button>
+            <button data-win="30" class="win-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">L30</button>
+          </div>
 
-      <!-- Direction (OVER / UNDER), Team Win Filter & Sample Window -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <!-- OVER / UNDER -->
-        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
-          <div class="text-[11px] font-bold uppercase text-slate-400 mb-2">Κατεύθυνση Prop</div>
-          <div class="grid grid-cols-2 gap-1.5">
-            <button id="dirOverBtn" onclick="setDirection('OVER')" class="py-2 rounded-lg text-xs font-extrabold transition">
-              OVER (≥ / &gt;)
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center bg-bgBase p-1 rounded-xl border border-borderSubtle">
+              <button id="btnSideOver" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-600 text-white transition cursor-pointer">OVER</button>
+              <button id="btnSideUnder" class="px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition cursor-pointer">UNDER</button>
+            </div>
+
+            <div class="flex items-center gap-1 bg-bgBase px-2 py-1 rounded-xl border border-borderSubtle">
+              <button id="btnLineMinus" class="w-7 h-7 rounded-lg bg-bgCard hover:bg-bgHover text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer">-</button>
+              <div class="px-2 text-center">
+                <span class="block text-[9px] uppercase text-slate-400 font-bold leading-none">Όριο</span>
+                <span id="currentLineDisplay" class="font-mono text-sm font-extrabold text-amber-400">0.5</span>
+              </div>
+              <button id="btnLinePlus" class="w-7 h-7 rounded-lg bg-bgCard hover:bg-bgHover text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer">+</button>
+            </div>
+
+            <button id="btnAddToCombo" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs font-extrabold text-white shadow-lg shadow-emerald-600/20 transition cursor-pointer">
+              + Στο Combo
             </button>
-            <button id="dirUnderBtn" onclick="setDirection('UNDER')" class="py-2 rounded-lg text-xs font-extrabold transition">
-              UNDER (&lt;)
-            </button>
           </div>
         </div>
 
-        <!-- Team Win Condition -->
-        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
-          <div class="text-[11px] font-bold uppercase text-slate-400 mb-2">Όριο Νίκης Ομάδας</div>
-          <select id="teamOutcomeSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-bold text-white">
-            <option value="WIN">Νίκη Ομάδας (W)</option>
-            <option value="LOSS">Ήττα Ομάδας (L)</option>
-            <option value="ANY">Χωρίς Όριο Νίκης (Όλα τα W/L)</option>
-          </select>
-        </div>
-
-        <!-- Sample Window -->
-        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
-          <div class="text-[11px] font-bold uppercase text-slate-400 mb-2">Δείγμα Αγώνων</div>
-          <div id="windowButtons" class="grid grid-cols-4 gap-1.5"></div>
-        </div>
-      </div>
-
-      <!-- Line & Combo Hit Rate -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-4">
-        <div>
-          <div class="text-[11px] text-slate-400 uppercase font-semibold">Όριο Prop</div>
-          <div class="flex items-center gap-2 mt-1.5">
-            <button id="lineDown" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold">-</button>
-            <input id="lineInput" type="number" step="0.5" class="w-24 text-center bg-slate-900 border border-slate-700 rounded-lg py-1 font-bold text-white" />
-            <button id="lineUp" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold">+</button>
+        <!-- KPI STRIP -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 font-medium">Ποσοστό Επιτυχίας</span>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="kpiHitPct" class="font-mono text-xl font-extrabold text-emerald-400">—</span>
+              <span id="kpiHitFraction" class="font-mono text-xs text-slate-400">—</span>
+            </div>
+          </div>
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 font-medium">Μέσος Όρος</span>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="kpiAvgVal" class="font-mono text-xl font-extrabold text-white">—</span>
+              <span id="kpiDiffLine" class="font-mono text-xs font-semibold">—</span>
+            </div>
+          </div>
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 font-medium">Δίκαιη Απόδοση</span>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="kpiFairOdds" class="font-mono text-xl font-extrabold text-blue-400">—</span>
+              <span class="text-[11px] text-slate-500">Καθαρή</span>
+            </div>
+          </div>
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 font-medium">Τελευταίο Ματς (G1)</span>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="kpiLastGame" class="font-mono text-xl font-extrabold">—</span>
+              <span id="kpiLastGameOpp" class="text-[11px] text-slate-400">—</span>
+            </div>
           </div>
         </div>
 
-        <div>
-          <div class="text-[11px] text-slate-400 uppercase font-semibold">Μ.Ο. Prop στο Δείγμα</div>
-          <div id="avgPropVal" class="text-2xl font-extrabold text-white mt-1.5">0.0</div>
-          <div id="teamWinRateSub" class="text-xs text-slate-400">Νίκες ομάδας: 0/0</div>
-        </div>
-
-        <div>
-          <div class="text-[11px] text-slate-400 uppercase font-semibold">Επαλήθευση Combo</div>
-          <div id="comboHitPct" class="text-2xl font-extrabold text-emerald-400 mt-1.5">0%</div>
-          <div id="comboHitRatio" class="text-xs text-slate-300">0/0 αγώνες</div>
+        <!-- BAR CHART -->
+        <div class="relative bg-bgBase border border-borderSubtle rounded-xl p-4 pt-7">
+          <div id="chartContainer" class="relative h-56 flex items-end justify-between gap-1 sm:gap-1.5 pt-4 select-none"></div>
         </div>
       </div>
 
-      <!-- Historical Games Verification Table -->
-      <div>
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-          Ιστορική Επαλήθευση ανά Αγώνα
-        </h3>
+      <!-- REAL GAME LOGS TABLE -->
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-white">Πραγματικά Box Scores Παιχνιδιών</h3>
+          <span id="logsCountLabel" class="text-[11px] text-slate-400">0 ματς</span>
+        </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="text-slate-400 border-b border-slate-800">
-              <tr>
-                <th class="py-2 pr-3">Αγώνας</th>
-                <th class="py-2 px-2">Αποτέλεσμα</th>
-                <th class="py-2 px-2">Λεπτά</th>
-                <th class="py-2 px-2">Τιμή Prop</th>
-                <th class="py-2 px-2">Prop OK</th>
-                <th class="py-2 px-2">Νίκη Ομάδας</th>
-                <th class="py-2 pl-2">Combo</th>
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-borderSubtle text-[10px] font-bold uppercase text-slate-400">
+                <th class="py-2 px-1.5">Ημ/νία</th>
+                <th class="py-2 px-1.5">Αντ.</th>
+                <th class="py-2 px-1.5 text-center">MIN</th>
+                <th class="py-2 px-1.5 text-center">PTS</th>
+                <th class="py-2 px-1.5 text-center">REB</th>
+                <th class="py-2 px-1.5 text-center">AST</th>
+                <th class="py-2 px-1.5 text-center">STL</th>
+                <th class="py-2 px-1.5 text-center">BLK</th>
+                <th class="py-2 px-1.5 text-center">3PM</th>
+                <th class="py-2 px-1.5 text-center">2PM</th>
+                <th class="py-2 px-1.5 text-center">TO</th>
+                <th class="py-2 px-1.5 text-center">PRA</th>
+                <th class="py-2 px-1.5 text-center">PR</th>
+                <th class="py-2 px-1.5 text-center">RA</th>
+                <th class="py-2 px-1.5 text-right">Αποτ.</th>
               </tr>
             </thead>
-            <tbody id="historyTableBody" class="divide-y divide-slate-800/70"></tbody>
+            <tbody id="gameLogsTableBody" class="divide-y divide-borderSubtle/60 text-xs font-mono"></tbody>
           </table>
         </div>
       </div>
     </section>
+
+    <!-- RIGHT COLUMN: COMBO BUILDER -->
+    <aside id="comboDrawerPanel" class="hidden xl:flex xl:col-span-3 flex-col gap-3">
+      <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-4 shadow-2xl sticky top-[72px] flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-borderSubtle pb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-extrabold text-xs">⚡</div>
+            <div>
+              <h2 class="text-sm font-extrabold text-white">Δημιουργός Combo</h2>
+              <p class="text-[11px] text-slate-400">Παίκτες • Νίκες • Χάντικαπ • Σύνολα</p>
+            </div>
+          </div>
+          <button id="btnClearCombo" class="text-[11px] font-semibold text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg hover:bg-rose-500/10 transition cursor-pointer">
+            Καθαρισμός
+          </button>
+        </div>
+
+        <div id="comboLegsContainer" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
+
+        <div class="bg-gradient-to-b from-bgCard to-bgBase border border-blue-500/30 rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300">Φίλτρο / Παράθυρο:</span>
+            <span id="comboWindowLabel" class="px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-mono text-xs font-bold">Όλα • L10</span>
+          </div>
+
+          <div class="bg-bgBase/90 border border-borderSubtle rounded-xl p-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-slate-400">Κοινή Επιτυχία (Όλα Μαζί)</span>
+              <span id="jointHitFraction" class="font-mono text-xs text-slate-300">0/10</span>
+            </div>
+            <div class="flex items-baseline justify-between mt-1">
+              <span id="jointHitPct" class="font-mono text-2xl font-extrabold text-emerald-400">—</span>
+              <span id="jointFairOdds" class="font-mono text-sm font-bold text-amber-400">Δίκαιη: —</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
+              <div id="jointProgressBar" class="h-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs px-1">
+            <span class="text-slate-400">Ανεξάρτητη (P₁×P₂...):</span>
+            <div class="font-mono font-bold text-slate-200">
+              <span id="indepProbPct">—</span>
+              <span id="indepFairOdds" class="text-blue-400 ml-1">(@—)</span>
+            </div>
+          </div>
+
+          <button id="btnCopyCombo" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold text-white shadow-lg shadow-blue-600/20 transition cursor-pointer">
+            📋 Αντιγραφή Δελτίου Combo
+          </button>
+        </div>
+      </div>
+    </aside>
   </main>
 
+  <!-- TOAST -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-bgCard border border-emerald-500/40 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-semibold">
+      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toastMessage">Ενημερώθηκε!</span>
+    </div>
+  </div>
+
   <script>
-    const PROPS = [
-      { key: "pts",     label: "PTS",     calc: (g) => num(g.pts) },
-      { key: "reb",     label: "REB",     calc: (g) => num(g.reb) },
-      { key: "ast",     label: "AST",     calc: (g) => num(g.ast) },
-      { key: "stl",     label: "STL",     calc: (g) => num(g.stl) },
-      { key: "blk",     label: "BLK",     calc: (g) => num(g.blk) },
-      { key: "tov",     label: "TOV",     calc: (g) => num(g.tov) },
-      { key: "fg2m",    label: "2PM",     calc: (g) => get2PM(g) },
-      { key: "pr",      label: "P+R",     calc: (g) => num(g.pts) + num(g.reb) },
-      { key: "pa",      label: "P+A",     calc: (g) => num(g.pts) + num(g.ast) },
-      { key: "ra",      label: "R+A",     calc: (g) => num(g.reb) + num(g.ast) },
-      { key: "pra",     label: "P+R+A",   calc: (g) => num(g.pts) + num(g.reb) + num(g.ast) },
-      { key: "stl_blk", label: "STL+BLK", calc: (g) => num(g.stl) + num(g.blk) }
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v5';
+
+    const ALL_30_TEAMS = [
+      { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
+      { abbr: 'BKN', name: 'Brooklyn Nets', div: 'Atlantic' },
+      { abbr: 'NYK', name: 'New York Knicks', div: 'Atlantic' },
+      { abbr: 'PHI', name: 'Philadelphia 76ers', div: 'Atlantic' },
+      { abbr: 'TOR', name: 'Toronto Raptors', div: 'Atlantic' },
+      { abbr: 'CHI', name: 'Chicago Bulls', div: 'Central' },
+      { abbr: 'CLE', name: 'Cleveland Cavaliers', div: 'Central' },
+      { abbr: 'DET', name: 'Detroit Pistons', div: 'Central' },
+      { abbr: 'IND', name: 'Indiana Pacers', div: 'Central' },
+      { abbr: 'MIL', name: 'Milwaukee Bucks', div: 'Central' },
+      { abbr: 'ATL', name: 'Atlanta Hawks', div: 'Southeast' },
+      { abbr: 'CHA', name: 'Charlotte Hornets', div: 'Southeast' },
+      { abbr: 'MIA', name: 'Miami Heat', div: 'Southeast' },
+      { abbr: 'ORL', name: 'Orlando Magic', div: 'Southeast' },
+      { abbr: 'WAS', name: 'Washington Wizards', div: 'Southeast' },
+      { abbr: 'DEN', name: 'Denver Nuggets', div: 'Northwest' },
+      { abbr: 'MIN', name: 'Minnesota Timberwolves', div: 'Northwest' },
+      { abbr: 'OKC', name: 'Oklahoma City Thunder', div: 'Northwest' },
+      { abbr: 'POR', name: 'Portland Trail Blazers', div: 'Northwest' },
+      { abbr: 'UTA', name: 'Utah Jazz', div: 'Northwest' },
+      { abbr: 'GSW', name: 'Golden State Warriors', div: 'Pacific' },
+      { abbr: 'LAC', name: 'LA Clippers', div: 'Pacific' },
+      { abbr: 'LAL', name: 'Los Angeles Lakers', div: 'Pacific' },
+      { abbr: 'PHX', name: 'Phoenix Suns', div: 'Pacific' },
+      { abbr: 'SAC', name: 'Sacramento Kings', div: 'Pacific' },
+      { abbr: 'DAL', name: 'Dallas Mavericks', div: 'Southwest' },
+      { abbr: 'HOU', name: 'Houston Rockets', div: 'Southwest' },
+      { abbr: 'MEM', name: 'Memphis Grizzlies', div: 'Southwest' },
+      { abbr: 'NOP', name: 'New Orleans Pelicans', div: 'Southwest' },
+      { abbr: 'SAS', name: 'San Antonio Spurs', div: 'Southwest' },
     ];
 
-    const WINDOWS = [5, 10, 15, 20];
-
-    const FALLBACK_DATA = {
-      updated_at: "Τοπικά δεδομένα",
-      playersByTeam: {
-        CLE: [
-          {
-            id: "3951728",
-            name: "Jarrett Allen",
-            pos: "C",
-            jersey: "31",
-            logs: [
-              { opp: "IND", ha: "vs", won: false, result: "L 110-114", min: 27, pts: 14, reb: 10, ast: 2, stl: 1, blk: 1, tov: 2, fg2m: 6, tpm: 0 },
-              { opp: "UTA", ha: "@",  won: true,  result: "W 118-105", min: 29, pts: 16, reb: 11, ast: 1, stl: 0, blk: 2, tov: 1, fg2m: 7, tpm: 0 },
-              { opp: "BAL", ha: "vs", won: true,  result: "W 112-101", min: 28, pts: 12, reb: 9,  ast: 3, stl: 1, blk: 1, tov: 2, fg2m: 5, tpm: 0 },
-              { opp: "BAL", ha: "@",  won: false, result: "L 103-109", min: 30, pts: 14, reb: 12, ast: 2, stl: 2, blk: 1, tov: 3, fg2m: 6, tpm: 0 },
-              { opp: "CHA", ha: "vs", won: true,  result: "W 121-108", min: 26, pts: 17, reb: 8,  ast: 1, stl: 1, blk: 2, tov: 1, fg2m: 7, tpm: 0 }
-            ]
-          }
-        ]
-      }
-    };
+    const STAT_CONFIGS = [
+      { key: 'pts', label: 'PTS', desc: 'Πόντοι', group: 'basic' },
+      { key: 'reb', label: 'REB', desc: 'Ριμπάουντ', group: 'basic' },
+      { key: 'ast', label: 'AST', desc: 'Ασίστ', group: 'basic' },
+      { key: 'stl', label: 'STL', desc: 'Κλεψίματα', group: 'basic' },
+      { key: 'blk', label: 'BLK', desc: 'Τάπες', group: 'basic' },
+      { key: 'fg3', label: '3PM', desc: 'Τρίποντα', group: 'basic' },
+      { key: 'fg2', label: '2PM', desc: 'Δίποντα', group: 'basic' },
+      { key: 'tov', label: 'TO',  desc: 'Turnovers', group: 'basic' },
+      { key: 'pra', label: 'PRA', desc: 'P+R+A', group: 'combo' },
+      { key: 'pr',  label: 'PR',  desc: 'P+R', group: 'combo' },
+      { key: 'ra',  label: 'RA',  desc: 'R+A', group: 'combo' },
+      { key: 'pa',  label: 'PA',  desc: 'P+A', group: 'combo' },
+      { key: 'sb',  label: 'STL+BLK', desc: 'Κλεψ+Τάπ', group: 'combo' },
+    ];
 
     const state = {
       playersByTeam: {},
-      selectedTeam: "",
+      teamGameLogs: {},
+      todaysGames: [],
+      navMode: 'TODAY',
+      selectedDivision: 'ALL',
+      searchQuery: '',
+      selectedGameId: null,
+      selectedTeam: 'DEN',
       selectedPlayerId: null,
-      searchQuery: "",
-      propKey: "pts",
-      direction: "OVER",
-      teamOutcome: "WIN",
+      locationFilter: 'ALL',
+      selectedStat: 'pts',
       windowSize: 10,
-      line: 14.5,
-      manualLine: false
+      propSide: 'OVER',
+      customLine: 0.5,
+      comboLegs: [],
+      isSyncing: false,
+      lastSyncedAt: null
     };
 
-    function num(v) {
-      const n = Number(v);
-      return Number.isFinite(n) ? n : 0;
+    function normTeamAbbr(a) {
+      return ({ GS: 'GSW', NO: 'NOP', NY: 'NYK', SA: 'SAS', UTAH: 'UTA', WSH: 'WAS' }[a] || a);
     }
 
-    function get2PM(g) {
-      if (g.fg2m !== undefined && g.fg2m !== null && g.fg2m !== "") return num(g.fg2m);
-      if (g.tpm2 !== undefined && g.tpm2 !== null && g.tpm2 !== "") return num(g.tpm2);
-      if (g.fgm !== undefined && g.fgm !== null && g.fgm !== "") {
-        return Math.max(0, num(g.fgm) - num(g.tpm ?? g.fg3m ?? 0));
+    function getTeamMeta(abbr) {
+      return ALL_30_TEAMS.find(t => t.abbr === abbr) || ALL_30_TEAMS[0];
+    }
+
+    function getTeamTodayGame(teamAbbr) {
+      return state.todaysGames.find(g => g.away === teamAbbr || g.home === teamAbbr) || null;
+    }
+
+    function getActivePlayer() {
+      const roster = state.playersByTeam[state.selectedTeam] || [];
+      return roster.find(p => p.id === state.selectedPlayerId) || roster[0] || null;
+    }
+
+    function filterLogsByLocation(logs) {
+      const list = Array.isArray(logs) ? logs : [];
+      if (state.locationFilter === 'HOME') return list.filter(g => g.isHome === true);
+      if (state.locationFilter === 'AWAY') return list.filter(g => g.isHome === false);
+      return list;
+    }
+
+    function getLocationLabel() {
+      if (state.locationFilter === 'HOME') return 'Εντός';
+      if (state.locationFilter === 'AWAY') return 'Εκτός';
+      return 'Όλα';
+    }
+
+    function getDefaultLine(player, statKey) {
+      const avg = (player && player.averages && player.averages[statKey]) ?? 0.5;
+      return Math.max(0.5, Math.floor(avg) + 0.5);
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMessage').textContent = msg;
+      box.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        box.classList.add('translate-y-20', 'opacity-0');
+      }, 2800);
+    }
+
+    function formatFairOdds(prob) {
+      if (!prob || prob <= 0.01) return '@50.0+';
+      if (prob >= 0.99) return '@1.01';
+      return '@' + (1 / prob).toFixed(2);
+    }
+
+    function getNBASlateDateYYYYMMDD(offsetDays = 0) {
+      const now = new Date(Date.now() + offsetDays * 86400000);
+      const etParts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/New_York',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(now);
+      const y = etParts.find(p => p.type === 'year').value;
+      const m = etParts.find(p => p.type === 'month').value;
+      const d = etParts.find(p => p.type === 'day').value;
+      return `${y}${m}${d}`;
+    }
+
+    function updateStatusUI(label, subtext, isGood = true) {
+      const badge = document.getElementById('slateStatusBadge');
+      const text = document.getElementById('slateStatusText');
+      document.getElementById('todayGamesCount').textContent = state.todaysGames.length;
+      text.textContent = label;
+      if (subtext) {
+        document.getElementById('apiSyncSubtext').textContent = subtext;
       }
-      return 0;
+      badge.className = isGood
+        ? 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5'
+        : 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1.5';
     }
 
-    function getGameWon(g) {
-      if (typeof g.won === "boolean") return g.won;
-      if (typeof g.win === "boolean") return g.win;
-      const res = String(g.result || g.wl || "").trim().toUpperCase();
-      if (res.startsWith("W")) return true;
-      if (res.startsWith("L")) return false;
+    function saveRealCache() {
+      try {
+        localStorage.setItem(STORAGE_KEY_REAL_CACHE, JSON.stringify({
+          savedAt: new Date().toISOString(),
+          playersByTeam: state.playersByTeam,
+          teamGameLogs: state.teamGameLogs
+        }));
+      } catch (e) {}
+    }
+
+    function loadRealCache() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_REAL_CACHE);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.playersByTeam && Object.keys(parsed.playersByTeam).length > 0) {
+          return parsed;
+        }
+      } catch (e) {}
       return null;
     }
 
-    function getPropConfig(key) {
-      return PROPS.find((p) => p.key === key) || PROPS[0];
+    function getKnownEventIds(teamLogsMap) {
+      const ids = new Set();
+      Object.values(teamLogsMap || {}).forEach(list => {
+        (list || []).forEach(g => {
+          if (g && g.eventId) ids.add(String(g.eventId));
+        });
+      });
+      return ids;
     }
 
-    function applyDataset(raw, sourceLabel) {
-      const sourceMap =
-        (raw?.playersByTeam && typeof raw.playersByTeam === "object" && raw.playersByTeam) ||
-        (raw?.players && typeof raw.players === "object" && raw.players) ||
-        {};
+    function parseMadeAttempted(str) {
+      if (!str || typeof str !== 'string') return { made: 0, att: 0 };
+      const parts = str.split('-');
+      const made = Number(parts[0]);
+      const att = Number(parts[1]);
+      return {
+        made: Number.isFinite(made) ? made : 0,
+        att: Number.isFinite(att) ? att : 0
+      };
+    }
 
-      const cleanMap = {};
-      Object.entries(sourceMap).forEach(([team, list]) => {
-        if (!Array.isArray(list)) return;
-        const cleanTeam = String(team).trim().toUpperCase();
-        cleanMap[cleanTeam] = list
-          .filter((p) => p && typeof p === "object")
-          .map((p, idx) => ({
-            id: String(p.id ?? `${cleanTeam}-${idx}`),
-            name: String(p.name ?? "Άγνωστος Παίκτης"),
-            pos: String(p.pos ?? p.position ?? ""),
-            jersey: String(p.jersey ?? ""),
-            logs: Array.isArray(p.logs) ? p.logs : []
-          }));
+    async function fetchScoreboardForDate(yyyymmdd) {
+      const resp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${yyyymmdd}`);
+      if (!resp.ok) return [];
+      const data = await resp.json();
+      const events = Array.isArray(data.events) ? data.events : [];
+      const validAbbrs = new Set(ALL_30_TEAMS.map(t => t.abbr));
+      const games = [];
+
+      events.forEach(ev => {
+        const comp = ev.competitions && ev.competitions[0];
+        if (!comp || !Array.isArray(comp.competitors)) return;
+        const homeObj = comp.competitors.find(c => c.homeAway === 'home');
+        const awayObj = comp.competitors.find(c => c.homeAway === 'away');
+        const away = awayObj ? normTeamAbbr(awayObj.team.abbreviation) : '';
+        const home = homeObj ? normTeamAbbr(homeObj.team.abbreviation) : '';
+        if (!validAbbrs.has(away) || !validAbbrs.has(home)) return;
+
+        const statusName = comp.status?.type?.name || ev.status?.type?.name || '';
+        const statusDetail = comp.status?.type?.shortDetail || ev.status?.type?.shortDetail || '';
+        const isFinal = statusName === 'STATUS_FINAL' || Boolean(comp.status?.type?.completed);
+        const isLive = statusName === 'STATUS_IN_PROGRESS' || statusName === 'STATUS_HALFTIME';
+
+        const awayScore = awayObj.score !== undefined ? String(awayObj.score) : '';
+        const homeScore = homeObj.score !== undefined ? String(homeObj.score) : '';
+
+        let displayStatus = statusDetail;
+        if (!displayStatus) {
+          const dt = new Date(ev.date);
+          displayStatus = isNaN(dt.getTime())
+            ? 'TBD'
+            : dt.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false });
+        }
+
+        games.push({
+          id: String(ev.id),
+          dateStr: yyyymmdd,
+          away,
+          home,
+          awayScore,
+          homeScore,
+          isFinal,
+          isLive,
+          statusText: displayStatus
+        });
       });
 
-      const teams = Object.keys(cleanMap);
-      state.playersByTeam = cleanMap;
-      state.selectedTeam = cleanMap[state.selectedTeam] ? state.selectedTeam : (teams[0] || "");
-      const roster = state.playersByTeam[state.selectedTeam] || [];
-      state.selectedPlayerId = roster.some((p) => p.id === state.selectedPlayerId)
-        ? state.selectedPlayerId
-        : (roster[0]?.id ?? null);
-      state.manualLine = false;
-
-      const totalPlayers = teams.reduce((sum, t) => sum + (cleanMap[t]?.length || 0), 0);
-      document.getElementById("dataInfoBadge").textContent =
-        `${sourceLabel} • ${teams.length} Ομάδες • ${totalPlayers} Παίκτες`;
-
-      renderAll();
+      return games;
     }
 
-    async function loadDailyDataJson() {
-      try {
-        const res = await fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        applyDataset(json, `data.json (${json.updated_at || "σήμερα"})`);
-      } catch (err) {
-        console.warn("Fallback to local sample data:", err);
-        applyDataset(FALLBACK_DATA, "Δείγμα (χωρίς data.json)");
-      }
-    }
+    async function fetchScheduleAndResults() {
+      const todayYmd = getNBASlateDateYYYYMMDD(0);
+      const yestYmd = getNBASlateDateYYYYMMDD(-1);
 
-    function getCurrentPlayer() {
-      const roster = state.playersByTeam[state.selectedTeam] || [];
-      return roster.find((p) => p.id === state.selectedPlayerId) || roster[0] || null;
-    }
+      const [todayGames, yestGames] = await Promise.all([
+        fetchScoreboardForDate(todayYmd).catch(() => []),
+        fetchScoreboardForDate(yestYmd).catch(() => [])
+      ]);
 
-    function checkPropHit(val, line, direction) {
-      if (direction === "UNDER") return val < line;
-      return val > line;
-    }
-
-    function checkTeamCondition(won, outcomeMode) {
-      if (outcomeMode === "ANY") return true;
-      if (won === null) return false;
-      return outcomeMode === "WIN" ? won === true : won === false;
-    }
-
-    function renderTeamAndRoster() {
-      const selectEl = document.getElementById("teamSelect");
-      const listEl = document.getElementById("playersList");
-      const teams = Object.keys(state.playersByTeam);
-
-      selectEl.innerHTML = teams
-        .map((t) => `<option value="${t}" ${t === state.selectedTeam ? "selected" : ""}>${t} (${state.playersByTeam[t].length})</option>`)
-        .join("");
-
-      const q = state.searchQuery.trim().toLowerCase();
-      const roster = (state.playersByTeam[state.selectedTeam] || []).filter((p) =>
-        !q || p.name.toLowerCase().includes(q)
+      state.todaysGames = todayGames.length > 0 ? todayGames : yestGames;
+      const labelDate = todayGames.length > 0 ? todayYmd : `${yestYmd} (Χθες)`;
+      updateStatusUI(
+        `${state.todaysGames.length} Ματς (${labelDate})`,
+        `Ζωντανά αποτελέσματα & πρόγραμμα από ESPN API • Ανανέωση: ${new Date().toLocaleTimeString('el-GR')}`,
+        state.todaysGames.length > 0
       );
 
-      if (!roster.length) {
-        listEl.innerHTML = `<div class="text-xs text-slate-400 py-4 text-center">Δεν βρέθηκαν παίκτες.</div>`;
+      if (state.todaysGames.length > 0 && !getTeamTodayGame(state.selectedTeam)) {
+        const first = state.todaysGames[0];
+        state.selectedGameId = first.id;
+        state.selectedTeam = first.home;
+      }
+
+      refreshAll();
+    }
+
+    async function fetchGameBoxScore(eventId) {
+      const resp = await fetch(`https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${eventId}`);
+      if (!resp.ok) return null;
+      return await resp.json();
+    }
+
+    function recomputePlayerAverages(player) {
+      const n = player.logs.length;
+      if (!n) {
+        player.averages = {
+          pts: 0, reb: 0, ast: 0, stl: 0, blk: 0,
+          fg3: 0, fg2: 0, tov: 0, pra: 0, pr: 0, ra: 0, pa: 0, sb: 0, min: 0
+        };
         return;
       }
-
-      listEl.innerHTML = roster
-        .map((p) => {
-          const active = p.id === state.selectedPlayerId;
-          const gamesCount = Array.isArray(p.logs) ? p.logs.length : 0;
-          return `
-            <button onclick="selectPlayer('${p.id}')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition ${
-              active
-                ? "bg-blue-600/20 border-blue-500 text-white"
-                : "bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800/60"
-            }">
-              <div>
-                <div class="text-sm font-bold">${p.name}</div>
-                <div class="text-[11px] text-slate-400">${gamesCount} καταγεγραμμένοι αγώνες</div>
-              </div>
-              <span class="text-xs font-semibold text-slate-400">${p.pos || ""}</span>
-            </button>
-          `;
-        })
-        .join("");
+      const avg = (k) => Number((player.logs.reduce((s, g) => s + (g[k] ?? 0), 0) / n).toFixed(1));
+      player.averages = {
+        pts: avg('pts'),
+        reb: avg('reb'),
+        ast: avg('ast'),
+        stl: avg('stl'),
+        blk: avg('blk'),
+        fg3: avg('fg3'),
+        fg2: avg('fg2'),
+        tov: avg('tov'),
+        pra: avg('pra'),
+        pr:  avg('pr'),
+        ra:  avg('ra'),
+        pa:  avg('pa'),
+        sb:  avg('sb'),
+        min: avg('min'),
+      };
     }
 
-    function selectPlayer(id) {
-      state.selectedPlayerId = id;
-      state.manualLine = false;
-      renderTeamAndRoster();
-      renderVerifier();
-    }
+    function ingestSummaryIntoDatabase(summaryData, db, teamLogsMap) {
+      const box = summaryData?.boxscore;
+      const playersGroups = box?.players;
+      const headerComp = summaryData?.header?.competitions?.[0];
+      const competitors = headerComp?.competitors || [];
+      if (competitors.length < 2) return;
 
-    function renderPropAndWindowControls() {
-      const propContainer = document.getElementById("propButtons");
-      const winContainer = document.getElementById("windowButtons");
+      const gameDateRaw = headerComp?.date || summaryData?.gameInfo?.date || '';
+      const dt = gameDateRaw ? new Date(gameDateRaw) : new Date();
+      const ts = dt.getTime() || 0;
+      const shortDate = isNaN(dt.getTime())
+        ? '—'
+        : `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      const eventId = String(summaryData?.header?.id || Math.random());
 
-      propContainer.innerHTML = PROPS.map((p) => {
-        const active = p.key === state.propKey;
-        return `
-          <button onclick="setProp('${p.key}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-            active ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-          }">${p.label}</button>
-        `;
-      }).join("");
+      const validAbbrs = new Set(ALL_30_TEAMS.map(t => t.abbr));
+      const c0 = competitors[0];
+      const c1 = competitors[1];
+      const a0 = normTeamAbbr(c0.team?.abbreviation || '');
+      const a1 = normTeamAbbr(c1.team?.abbreviation || '');
+      const s0 = Number(c0.score);
+      const s1 = Number(c1.score);
 
-      winContainer.innerHTML = WINDOWS.map((w) => {
-        const active = w === state.windowSize;
-        return `
-          <button onclick="setWindow(${w})" class="py-1.5 rounded-lg text-xs font-bold transition ${
-            active ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-          }">L${w}</button>
-        `;
-      }).join("");
-
-      const overBtn = document.getElementById("dirOverBtn");
-      const underBtn = document.getElementById("dirUnderBtn");
-
-      overBtn.className = `py-2 rounded-lg text-xs font-extrabold transition ${
-        state.direction === "OVER" ? "bg-blue-600 text-white" : "bg-slate-900 text-slate-400 hover:text-white"
-      }`;
-      underBtn.className = `py-2 rounded-lg text-xs font-extrabold transition ${
-        state.direction === "UNDER" ? "bg-amber-600 text-white" : "bg-slate-900 text-slate-400 hover:text-white"
-      }`;
-    }
-
-    function setProp(key) {
-      state.propKey = key;
-      state.manualLine = false;
-      renderPropAndWindowControls();
-      renderVerifier();
-    }
-
-    function setDirection(dir) {
-      state.direction = dir;
-      renderPropAndWindowControls();
-      renderVerifier();
-    }
-
-    function setWindow(w) {
-      state.windowSize = w;
-      renderPropAndWindowControls();
-      renderVerifier();
-    }
-
-    function renderVerifier() {
-      const player = getCurrentPlayer();
-      const propCfg = getPropConfig(state.propKey);
-
-      const nameEl = document.getElementById("playerName");
-      const metaEl = document.getElementById("playerMeta");
-      const countEl = document.getElementById("playerGamesCount");
-      const pillEl = document.getElementById("comboSummaryPill");
-      const avgEl = document.getElementById("avgPropVal");
-      const winSubEl = document.getElementById("teamWinRateSub");
-      const pctEl = document.getElementById("comboHitPct");
-      const ratioEl = document.getElementById("comboHitRatio");
-      const lineInput = document.getElementById("lineInput");
-      const tbody = document.getElementById("historyTableBody");
-
-      if (!player) {
-        nameEl.textContent = "Δεν βρέθηκε παίκτης";
-        metaEl.textContent = "-";
-        countEl.textContent = "-";
-        avgEl.textContent = "0.0";
-        winSubEl.textContent = "Νίκες ομάδας: 0/0";
-        pctEl.textContent = "0%";
-        ratioEl.textContent = "0/0 αγώνες";
-        pillEl.textContent = "Combo Επαλήθευση: -";
-        tbody.innerHTML = "";
-        return;
+      if (validAbbrs.has(a0) && validAbbrs.has(a1) && Number.isFinite(s0) && Number.isFinite(s1)) {
+        const recordForTeam = (myAbbr, oppAbbr, myPts, oppPts, isHome) => {
+          if (!teamLogsMap[myAbbr]) teamLogsMap[myAbbr] = [];
+          if (!teamLogsMap[myAbbr].some(x => String(x.eventId) === eventId)) {
+            teamLogsMap[myAbbr].push({
+              eventId,
+              ts,
+              date: shortDate,
+              opp: oppAbbr,
+              isHome,
+              teamPts: myPts,
+              oppPts,
+              totalPts: myPts + oppPts,
+              margin: myPts - oppPts,
+              won: myPts > oppPts,
+              result: `${myPts >= oppPts ? 'W' : 'L'} ${myPts}-${oppPts}`
+            });
+          }
+        };
+        recordForTeam(a0, a1, s0, s1, c0.homeAway === 'home');
+        recordForTeam(a1, a0, s1, s0, c1.homeAway === 'home');
       }
 
-      const logs = Array.isArray(player.logs) ? player.logs : [];
-      const sample = logs.slice(0, state.windowSize);
-      const propValues = sample.map((g) => propCfg.calc(g));
+      if (!Array.isArray(playersGroups)) return;
 
-      const avgVal = propValues.length
-        ? propValues.reduce((a, b) => a + b, 0) / propValues.length
-        : 0;
-
-      if (!state.manualLine) {
-        const defaultLine = Math.max(0.5, Math.floor(avgVal) + 0.5);
-        state.line = Number.isFinite(defaultLine) ? defaultLine : 0.5;
-      }
-
-      const lineVal = Number.isFinite(Number(state.line)) ? Number(state.line) : 0.5;
-      lineInput.value = lineVal.toFixed(1);
-
-      let propHits = 0;
-      let teamWins = 0;
-      let knownOutcomes = 0;
-      let comboHits = 0;
-
-      const rowsHtml = sample.map((g) => {
-        const val = propCfg.calc(g);
-        const propOk = checkPropHit(val, lineVal, state.direction);
-        const won = getGameWon(g);
-        if (won !== null) {
-          knownOutcomes += 1;
-          if (won) teamWins += 1;
-        }
-        const teamOk = checkTeamCondition(won, state.teamOutcome);
-        const comboOk = propOk && teamOk;
-
-        if (propOk) propHits += 1;
-        if (comboOk) comboHits += 1;
-
-        const matchLabel = `${g.ha || "vs"} ${g.opp || "-"}`;
-        const resText = g.result
-          ? String(g.result)
-          : won === true
-          ? "Νίκη (W)"
-          : won === false
-          ? "Ήττα (L)"
-          : "-";
-
-        return `
-          <tr class="${comboOk ? "bg-emerald-500/10" : ""}">
-            <td class="py-2 pr-3 font-semibold text-slate-200">${matchLabel}</td>
-            <td class="py-2 px-2 text-slate-300">${resText}</td>
-            <td class="py-2 px-2 text-slate-400">${num(g.min)}</td>
-            <td class="py-2 px-2 font-bold text-white">${val}</td>
-            <td class="py-2 px-2 ${propOk ? "text-emerald-400 font-bold" : "text-slate-500"}">${propOk ? "ΝΑΙ" : "ΟΧΙ"}</td>
-            <td class="py-2 px-2 ${teamOk ? "text-emerald-400 font-bold" : "text-slate-500"}">${teamOk ? "ΝΑΙ" : "ΟΧΙ"}</td>
-            <td class="py-2 pl-2 font-extrabold ${comboOk ? "text-emerald-400" : "text-rose-400"}">${comboOk ? "ΕΠΙΤΥΧΙΑ" : "ΑΠΟΤΥΧΙΑ"}</td>
-          </tr>
-        `;
+      const teamScoreMap = {};
+      competitors.forEach(c => {
+        const abbr = normTeamAbbr(c.team?.abbreviation || '');
+        if (abbr) teamScoreMap[abbr] = Number(c.score);
       });
 
-      const totalSample = sample.length;
-      const comboPct = totalSample ? Math.round((comboHits / totalSample) * 100) : 0;
+      playersGroups.forEach(teamGroup => {
+        const teamAbbr = normTeamAbbr(teamGroup.team?.abbreviation || '');
+        if (!teamAbbr || !validAbbrs.has(teamAbbr)) return;
 
-      nameEl.textContent = player.name;
-      metaEl.textContent = `${state.selectedTeam}${player.pos ? " • " + player.pos : ""}${player.jersey ? " • #" + player.jersey : ""}`;
-      countEl.textContent = `Σύνολο καταγεγραμμένων αγώνων: ${logs.length} • Εμφάνιση: L${state.windowSize}`;
+        const oppComp = competitors.find(c => normTeamAbbr(c.team?.abbreviation || '') !== teamAbbr);
+        const oppAbbr = oppComp ? normTeamAbbr(oppComp.team?.abbreviation || '') : 'OPP';
+        const isHome = competitors.find(c => normTeamAbbr(c.team?.abbreviation || '') === teamAbbr)?.homeAway === 'home';
 
-      avgEl.textContent = avgVal.toFixed(1);
-      winSubEl.textContent = `Νίκες ομάδας: ${teamWins}/${knownOutcomes}`;
-      pctEl.textContent = `${comboPct}%`;
-      ratioEl.textContent = `${comboHits}/${totalSample} αγώνες (Prop: ${propHits}/${totalSample})`;
-
-      const winLabel =
-        state.teamOutcome === "WIN" ? "Νίκη Ομάδας" : state.teamOutcome === "LOSS" ? "Ήττα Ομάδας" : "Χωρίς Όριο Νίκης";
-      pillEl.textContent = `${state.direction} ${lineVal.toFixed(1)} ${propCfg.label} + ${winLabel}: ${comboHits}/${totalSample} (${comboPct}%)`;
-
-      tbody.innerHTML = rowsHtml.length
-        ? rowsHtml.join("")
-        : `<tr><td colspan="7" class="py-4 text-center text-slate-400">Δεν υπάρχουν ιστορικά παιχνίδια.</td></tr>`;
-    }
-
-    function renderAll() {
-      renderTeamAndRoster();
-      renderPropAndWindowControls();
-      renderVerifier();
-    }
-
-    document.getElementById("teamSelect").addEventListener("change", (e) => {
-      state.selectedTeam = e.target.value;
-      const roster = state.playersByTeam[state.selectedTeam] || [];
-      state.selectedPlayerId = roster[0]?.id ?? null;
-      state.manualLine = false;
-      renderTeamAndRoster();
-      renderVerifier();
-    });
-
-    document.getElementById("playerSearch").addEventListener("input", (e) => {
-      state.searchQuery = e.target.value;
-      renderTeamAndRoster();
-    });
-
-    document.getElementById("teamOutcomeSelect").addEventListener("change", (e) => {
-      state.teamOutcome = e.target.value;
-      renderVerifier();
-    });
-
-    document.getElementById("lineInput").addEventListener("change", (e) => {
-      const v = parseFloat(e.target.value);
-      state.line = Number.isFinite(v) ? v : 0.5;
-      state.manualLine = true;
-      renderVerifier();
-    });
-
-    document.getElementById("lineDown").addEventListener("click", () => {
-      state.line = Math.max(0.5, (Number(state.line) || 0.5) - 0.5);
-      state.manualLine = true;
-      renderVerifier();
-    });
-
-    document.getElementById("lineUp").addEventListener("click", () => {
-      state.line = (Number(state.line) || 0.5) + 0.5;
-      state.manualLine = true;
-      renderVerifier();
-    });
-
-    document.getElementById("reloadBtn").addEventListener("click", () => {
-      loadDailyDataJson();
-    });
-
-    document.getElementById("jsonFileInput").addEventListener("change", (event) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result || "{}"));
-          applyDataset(parsed, `Αρχείο: ${file.name}`);
-        } catch (err) {
-          console.error("Invalid JSON:", err);
-          document.getElementById("dataInfoBadge").textContent = "Σφάλμα στο JSON";
+        const myScore = teamScoreMap[teamAbbr];
+        const oppScore = teamScoreMap[oppAbbr];
+        let resultStr = 'FINAL';
+        if (Number.isFinite(myScore) && Number.isFinite(oppScore)) {
+          resultStr = `${myScore >= oppScore ? 'W' : 'L'} ${myScore}-${oppScore}`;
         }
-      };
-      reader.readAsText(file);
-      event.target.value = "";
-    });
 
-    loadDailyDataJson();
+        const statBlock = teamGroup.statistics?.[0];
+        const labels = (statBlock?.labels || []).map(l => l.toUpperCase());
+        const athletes = statBlock?.athletes || [];
+
+        const idxOf = (candidates) => {
+          for (const c of candidates) {
+            const i = labels.indexOf(c);
+            if (i >= 0) return i;
+          }
+          return -1;
+        };
+
+        const iMin = idxOf(['MIN']);
+        const iPts = idxOf(['PTS']);
+        const iReb = idxOf(['REB']);
+        const iAst = idxOf(['AST']);
+        const iStl = idxOf(['STL']);
+        const iBlk = idxOf(['BLK']);
+        const iFg  = idxOf(['FG']);
+        const i3Pt = idxOf(['3PT', '3PM', 'FG3']);
+        const iTo  = idxOf(['TO', 'TOV']);
+
+        if (!db[teamAbbr]) db[teamAbbr] = [];
+
+        athletes.forEach(entry => {
+          if (entry.didNotPlay) return;
+          const statsArr = entry.stats || [];
+          if (!statsArr.length) return;
+
+          const minRaw = iMin >= 0 ? String(statsArr[iMin] || '0') : '0';
+          const minNum = parseInt(minRaw.split(':')[0], 10) || 0;
+          if (minNum <= 0 && !statsArr[iPts]) return;
+
+          const athId = String(entry.athlete?.id || '');
+          const athName = entry.athlete?.displayName || entry.athlete?.shortName || 'Άγνωστος';
+          const athPos = entry.athlete?.position?.abbreviation || 'F';
+          const playerId = `${teamAbbr}_${athId || athName.replace(/\s+/g, '_')}`;
+
+          const pts = iPts >= 0 ? (Number(statsArr[iPts]) || 0) : 0;
+          const reb = iReb >= 0 ? (Number(statsArr[iReb]) || 0) : 0;
+          const ast = iAst >= 0 ? (Number(statsArr[iAst]) || 0) : 0;
+          const stl = iStl >= 0 ? (Number(statsArr[iStl]) || 0) : 0;
+          const blk = iBlk >= 0 ? (Number(statsArr[iBlk]) || 0) : 0;
+          const tov = iTo  >= 0 ? (Number(statsArr[iTo])  || 0) : 0;
+
+          const fg3 = i3Pt >= 0 ? parseMadeAttempted(String(statsArr[i3Pt])).made : 0;
+          const fgMade = iFg >= 0 ? parseMadeAttempted(String(statsArr[iFg])).made : 0;
+          const fg2 = Math.max(0, fgMade - fg3);
+
+          let playerObj = db[teamAbbr].find(p => p.id === playerId);
+          if (!playerObj) {
+            playerObj = {
+              id: playerId,
+              team: teamAbbr,
+              name: athName,
+              pos: athPos,
+              averages: {},
+              logs: []
+            };
+            db[teamAbbr].push(playerObj);
+          }
+
+          if (!playerObj.logs.some(l => String(l.eventId) === eventId)) {
+            playerObj.logs.push({
+              eventId,
+              ts,
+              date: shortDate,
+              opp: oppAbbr,
+              isHome,
+              min: minNum,
+              pts,
+              reb,
+              ast,
+              stl,
+              blk,
+              fg3,
+              fg2,
+              tov,
+              pra: pts + reb + ast,
+              pr: pts + reb,
+              ra: reb + ast,
+              pa: pts + ast,
+              sb: stl + blk,
+              result: resultStr
+            });
+          }
+        });
+      });
+    }
+
+    async function syncRealBoxScoresFromAPI({ daysBack = 55, onlyNew = false, silentToast = false } = {}) {
+      if (state.isSyncing) return;
+      state.isSyncing = true;
+      const btn = document.getElementById('btnSyncRealStats');
+      btn.disabled = true;
+      btn.textContent = onlyNew ? '⚡ Έλεγχος νέων ματς...' : '⏳ Φόρτωση Real Stats (έως L30)...';
+
+      const db = JSON.parse(JSON.stringify(state.playersByTeam || {}));
+      const teamLogsMap = JSON.parse(JSON.stringify(state.teamGameLogs || {}));
+      const knownIds = onlyNew ? getKnownEventIds(teamLogsMap) : new Set();
+      const candidateEventIds = new Set();
+
+      for (let d = 0; d >= -daysBack; d--) {
+        const ymd = getNBASlateDateYYYYMMDD(d);
+        try {
+          const games = await fetchScoreboardForDate(ymd);
+          games.filter(g => g.isFinal || g.isLive).forEach(g => {
+            if (!onlyNew || !knownIds.has(String(g.id))) {
+              candidateEventIds.add(String(g.id));
+            }
+          });
+        } catch (e) {}
+      }
+
+      const eventIds = Array.from(candidateEventIds).slice(0, 260);
+      let loadedCount = 0;
+      const batchSize = 16;
+
+      for (let i = 0; i < eventIds.length; i += batchSize) {
+        const chunk = eventIds.slice(i, i + batchSize);
+        const results = await Promise.all(
+          chunk.map(id => fetchGameBoxScore(id).catch(() => null))
+        );
+        results.forEach(summary => {
+          if (summary) {
+            ingestSummaryIntoDatabase(summary, db, teamLogsMap);
+            loadedCount++;
+          }
+        });
+        btn.textContent = `⏳ Box Scores (${Math.min(i + batchSize, eventIds.length)}/${eventIds.length})`;
+      }
+
+      Object.keys(db).forEach(teamAbbr => {
+        db[teamAbbr].forEach(p => {
+          p.logs.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+          p.logs = p.logs.slice(0, 30);
+          recomputePlayerAverages(p);
+        });
+        db[teamAbbr].sort((a, b) => (b.averages.pts || 0) - (a.averages.pts || 0));
+      });
+
+      Object.keys(teamLogsMap).forEach(teamAbbr => {
+        teamLogsMap[teamAbbr].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        teamLogsMap[teamAbbr] = teamLogsMap[teamAbbr].slice(0, 30);
+      });
+
+      state.playersByTeam = db;
+      state.teamGameLogs = teamLogsMap;
+      state.lastSyncedAt = new Date().toLocaleTimeString('el-GR');
+      saveRealCache();
+
+      const currentRoster = state.playersByTeam[state.selectedTeam] || [];
+      if (!currentRoster.some(p => p.id === state.selectedPlayerId)) {
+        const nonEmptyTeam = ALL_30_TEAMS.find(t => (state.playersByTeam[t.abbr] || []).length > 0);
+        if (nonEmptyTeam) {
+          state.selectedTeam = nonEmptyTeam.abbr;
+          state.selectedPlayerId = state.playersByTeam[nonEmptyTeam.abbr][0].id;
+        }
+      }
+
+      const activeP = getActivePlayer();
+      if (activeP) {
+        state.customLine = getDefaultLine(activeP, state.selectedStat);
+      }
+
+      state.isSyncing = false;
+      btn.disabled = false;
+      btn.textContent = '⚡ Φόρτωση Real Stats (API)';
+
+      document.getElementById('apiSyncSubtext').textContent =
+        `L5–L30 Real Box Scores (+${loadedCount} νέα σε αυτή τη φάση) • Ανανέωση: ${state.lastSyncedAt}`;
+
+      refreshAll();
+      if (!silentToast) {
+        showToast(`Ενημερώθηκαν πραγματικά stats (+${loadedCount} αγώνες).`);
+      }
+    }
+
+    function selectTeam(teamAbbr) {
+      state.selectedTeam = teamAbbr;
+      const roster = state.playersByTeam[teamAbbr] || [];
+      const q = state.searchQuery.trim().toLowerCase();
+      const matched = q ? roster.find(p => p.name.toLowerCase().includes(q)) : null;
+      const nextPlayer = matched || roster[0] || null;
+
+      state.selectedPlayerId = nextPlayer ? nextPlayer.id : null;
+      state.customLine = nextPlayer ? getDefaultLine(nextPlayer, state.selectedStat) : 0.5;
+
+      const g = getTeamTodayGame(teamAbbr);
+      if (g) state.selectedGameId = g.id;
+
+      refreshAll();
+    }
+
+    function setNavMode(mode) {
+      state.navMode = mode;
+      const btnToday = document.getElementById('modeTodayBtn');
+      const btnAll = document.getElementById('modeAllTeamsBtn');
+      const divFilter = document.getElementById('divisionFilterWrapper');
+
+      if (mode === 'TODAY') {
+        btnToday.className = 'tab-active py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer';
+        btnAll.className = 'py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer';
+        divFilter.classList.add('hidden');
+      } else {
+        btnAll.className = 'tab-active py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer';
+        btnToday.className = 'py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer';
+        divFilter.classList.remove('hidden');
+      }
+    }
+
+    function renderGamesOrTeams() {
+      const container = document.getElementById('gamesOrTeamsContainer');
+      const titleEl = document.getElementById('selectorSectionTitle');
+      const badgeEl = document.getElementById('selectorSubBadge');
+      const q = state.searchQuery.trim().toLowerCase();
+      container.innerHTML = '';
+
+      if (state.navMode === 'TODAY') {
+        titleEl.textContent = 'Πρόγραμμα & Αποτελέσματα';
+        badgeEl.textContent = `${state.todaysGames.length} Ματς`;
+
+        if (state.todaysGames.length === 0) {
+          container.innerHTML = `
+            <div class="bg-bgBase border border-dashed border-borderSubtle rounded-xl p-3 text-center space-y-2">
+              <div class="text-xs font-bold text-slate-200">Δεν βρέθηκαν αγώνες στο API αυτή τη στιγμή</div>
+              <p class="text-[11px] text-slate-400">Δες τις <strong>30 ομάδες</strong> ή πάτησε Φόρτωση Real Stats.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const games = state.todaysGames.filter(g => {
+          if (!q) return true;
+          const pMatch = [...(state.playersByTeam[g.away] || []), ...(state.playersByTeam[g.home] || [])]
+            .some(p => p.name.toLowerCase().includes(q));
+          return g.away.toLowerCase().includes(q) || g.home.toLowerCase().includes(q) || pMatch;
+        });
+
+        games.forEach(g => {
+          const active = g.id === state.selectedGameId;
+          const hasScore = g.awayScore !== '' && g.homeScore !== '';
+          const scoreBadge = hasScore
+            ? `<span class="font-mono text-xs font-extrabold text-white">${g.awayScore} - ${g.homeScore}</span>`
+            : `<span class="text-[11px] font-mono text-emerald-400 font-semibold">${g.statusText}</span>`;
+
+          const btn = document.createElement('button');
+          btn.className = `w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between cursor-pointer ${
+            active ? 'bg-blue-600/20 border-blue-500/60 text-white' : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-300'
+          }`;
+          btn.innerHTML = `
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-xs font-extrabold px-1.5 py-0.5 rounded bg-bgCard border border-borderSubtle">${g.away}</span>
+              <span class="text-[10px] text-slate-400">@</span>
+              <span class="font-mono text-xs font-extrabold px-1.5 py-0.5 rounded bg-bgCard border border-borderSubtle">${g.home}</span>
+            </div>
+            <div class="text-right">
+              ${scoreBadge}
+              ${hasScore ? `<span class="block text-[9px] text-slate-400">${g.statusText}</span>` : ''}
+            </div>
+          `;
+          btn.onclick = () => {
+            state.selectedGameId = g.id;
+            if (state.selectedTeam !== g.away && state.selectedTeam !== g.home) {
+              selectTeam(g.home);
+            } else {
+              refreshAll();
+            }
+          };
+          container.appendChild(btn);
+        });
+      } else {
+        titleEl.textContent = 'Όλες οι Ομάδες NBA (30)';
+        badgeEl.textContent = '30 Ομάδες';
+
+        const teams = ALL_30_TEAMS.filter(team => {
+          const divOk = state.selectedDivision === 'ALL' || team.div === state.selectedDivision;
+          if (!divOk) return false;
+          if (!q) return true;
+          const pMatch = (state.playersByTeam[team.abbr] || []).some(p => p.name.toLowerCase().includes(q));
+          return team.abbr.toLowerCase().includes(q) || team.name.toLowerCase().includes(q) || pMatch;
+        });
+
+        teams.forEach(team => {
+          const active = team.abbr === state.selectedTeam;
+          const tLogsCount = (state.teamGameLogs[team.abbr] || []).length;
+          const btn = document.createElement('button');
+          btn.className = `w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between cursor-pointer ${
+            active ? 'bg-blue-600/20 border-blue-500/60 text-white' : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-300'
+          }`;
+          btn.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-bgCard border border-borderSubtle">${team.abbr}</span>
+              <span class="text-xs font-semibold truncate">${team.name}</span>
+            </div>
+            <span class="text-[10px] font-mono text-slate-400">${tLogsCount}G</span>
+          `;
+          btn.onclick = () => selectTeam(team.abbr);
+          container.appendChild(btn);
+        });
+      }
+    }
+
+    function renderRoster() {
+      const teamMeta = getTeamMeta(state.selectedTeam);
+      const todayGame = getTeamTodayGame(state.selectedTeam);
+      const rosterTitle = document.getElementById('rosterTitle');
+      const rosterSub = document.getElementById('rosterSubtitle');
+      const switchBox = document.getElementById('matchupTeamSwitch');
+      const container = document.getElementById('playersListContainer');
+
+      const fullRoster = state.playersByTeam[state.selectedTeam] || [];
+      const teamGamesCount = filterLogsByLocation(state.teamGameLogs[state.selectedTeam] || []).length;
+      rosterTitle.textContent = `${teamMeta.name} (${fullRoster.length})`;
+      rosterSub.textContent = todayGame
+        ? `${todayGame.away} @ ${todayGame.home} • ${todayGame.statusText} (${teamGamesCount}G ${getLocationLabel()})`
+        : `${teamGamesCount} ματς ομάδας (${getLocationLabel()})`;
+
+      switchBox.innerHTML = '';
+      if (todayGame) {
+        switchBox.classList.remove('hidden');
+        [todayGame.away, todayGame.home].forEach(abbr => {
+          const b = document.createElement('button');
+          b.className = `px-2 py-1 rounded-md font-mono text-[11px] font-extrabold cursor-pointer ${
+            state.selectedTeam === abbr ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+          }`;
+          b.textContent = abbr;
+          b.onclick = () => selectTeam(abbr);
+          switchBox.appendChild(b);
+        });
+      } else {
+        switchBox.classList.add('hidden');
+      }
+
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = fullRoster.filter(p => !q || p.name.toLowerCase().includes(q) || p.pos.toLowerCase().includes(q));
+
+      container.innerHTML = '';
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-bgBase border border-dashed border-borderSubtle rounded-xl p-4 text-center space-y-2">
+            <p class="text-xs text-slate-300 font-semibold">Δεν υπάρχουν ακόμα πραγματικά stats για αυτή την ομάδα.</p>
+            <p class="text-[11px] text-slate-400">Πάτησε <strong>«Φόρτωση Real Stats (API)»</strong> επάνω δεξιά.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(p => {
+        const selected = p.id === state.selectedPlayerId;
+        const val = p.averages?.[state.selectedStat] ?? 0;
+        const pLogsCount = filterLogsByLocation(p.logs || []).length;
+
+        const btn = document.createElement('button');
+        btn.className = `w-full text-left p-2 rounded-xl border transition flex items-center justify-between cursor-pointer ${
+          selected ? 'bg-gradient-to-r from-blue-600/25 to-emerald-600/15 border-blue-500/60 text-white' : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-300'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-lg bg-bgCard border border-borderSubtle flex items-center justify-center font-mono text-[11px] font-bold text-blue-300 shrink-0">${p.pos}</span>
+            <div class="truncate">
+              <div class="text-xs font-bold truncate">${p.name}</div>
+              <div class="text-[10px] text-slate-400 font-mono">${p.averages.pts}P • ${p.averages.reb}R • ${p.averages.ast}A (${pLogsCount}G)</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0 ml-2">
+            <span class="block font-mono text-xs font-extrabold ${selected ? 'text-emerald-400' : 'text-slate-300'}">${val}</span>
+            <span class="text-[9px] uppercase text-slate-500 font-bold">${state.selectedStat.toUpperCase()}</span>
+          </div>
+        `;
+        btn.onclick = () => {
+          state.selectedPlayerId = p.id;
+          state.customLine = getDefaultLine(p, state.selectedStat);
+          refreshAll();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function renderStatTabs() {
+      const player = getActivePlayer();
+      const basicEl = document.getElementById('basicStatTabs');
+      const comboEl = document.getElementById('comboStatTabs');
+      basicEl.innerHTML = '';
+      comboEl.innerHTML = '';
+
+      STAT_CONFIGS.forEach(sc => {
+        const active = sc.key === state.selectedStat;
+        const avgVal = player?.averages?.[sc.key] ?? 0;
+
+        const b = document.createElement('button');
+        b.className = `p-2 rounded-xl border text-left transition cursor-pointer ${
+          active ? 'bg-blue-600/20 border-blue-500 text-white shadow' : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-400'
+        }`;
+        b.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold">${sc.label}</span>
+            <span class="font-mono text-xs font-bold ${active ? 'text-emerald-400' : 'text-slate-300'}">${avgVal}</span>
+          </div>
+          <span class="block text-[10px] text-slate-500 truncate mt-0.5">${sc.desc}</span>
+        `;
+        b.onclick = () => {
+          state.selectedStat = sc.key;
+          if (player) state.customLine = getDefaultLine(player, sc.key);
+          refreshAll();
+        };
+
+        if (sc.group === 'basic') basicEl.appendChild(b);
+        else comboEl.appendChild(b);
+      });
+    }
+
+    function evaluateTeamMarketOnGame(market, side, line, tg) {
+      if (!tg) return null;
+      if (market === 'win') {
+        const won = (tg.margin ?? 0) > 0;
+        return side === 'UNDER' ? !won : won;
+      }
+      if (market === 'spread') {
+        const adj = (tg.margin ?? 0) + line;
+        return side === 'UNDER' ? adj < 0 : adj > 0;
+      }
+      if (market === 'team_pts') {
+        return side === 'OVER' ? (tg.teamPts ?? 0) > line : (tg.teamPts ?? 0) < line;
+      }
+      if (market === 'game_total') {
+        return side === 'OVER' ? (tg.totalPts ?? 0) > line : (tg.totalPts ?? 0) < line;
+      }
+      return null;
+    }
+
+    function updateTeamBarPreview() {
+      const tLogs = filterLogsByLocation(state.teamGameLogs[state.selectedTeam] || []).slice(0, state.windowSize);
+      const market = document.getElementById('barTeamMarketSelect').value;
+      const side = document.getElementById('barTeamSideSelect').value;
+      const line = Number(document.getElementById('barTeamLineInput').value) || 0;
+      const badge = document.getElementById('teamHitPreviewBadge');
+
+      if (!tLogs.length) {
+        badge.textContent = '0 ματς';
+        return;
+      }
+      const hits = tLogs.filter(tg => evaluateTeamMarketOnGame(market, side, line, tg) === true).length;
+      const pct = Math.round((hits / tLogs.length) * 100);
+      badge.textContent = `L${tLogs.length}: ${hits}/${tLogs.length} (${pct}%) • ${formatFairOdds(hits / tLogs.length)}`;
+    }
+
+    function renderCenter() {
+      const player = getActivePlayer();
+      renderStatTabs();
+
+      document.getElementById('activeTeamAbbrLabel').textContent = state.selectedTeam;
+
+      document.querySelectorAll('.loc-btn').forEach(btn => {
+        btn.className = btn.dataset.loc === state.locationFilter
+          ? 'loc-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white transition cursor-pointer'
+          : 'loc-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition cursor-pointer';
+      });
+
+      updateTeamBarPreview();
+
+      document.querySelectorAll('.win-btn').forEach(btn => {
+        btn.className = Number(btn.dataset.win) === state.windowSize
+          ? 'win-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow transition cursor-pointer'
+          : 'win-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer';
+      });
+
+      document.getElementById('btnSideOver').className = state.propSide === 'OVER'
+        ? 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-600 text-white transition cursor-pointer'
+        : 'px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition cursor-pointer';
+      document.getElementById('btnSideUnder').className = state.propSide === 'UNDER'
+        ? 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-rose-600 text-white transition cursor-pointer'
+        : 'px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition cursor-pointer';
+
+      document.getElementById('currentLineDisplay').textContent = state.customLine.toFixed(1);
+
+      const chartContainer = document.getElementById('chartContainer');
+      const tbody = document.getElementById('gameLogsTableBody');
+      chartContainer.innerHTML = '';
+      tbody.innerHTML = '';
+
+      const filteredPlayerLogs = filterLogsByLocation(player?.logs || []);
+
+      if (!player || filteredPlayerLogs.length === 0) {
+        document.getElementById('playerAvatar').textContent = '—';
+        document.getElementById('playerName').textContent = player ? player.name : 'Δεν υπάρχουν δεδομένα';
+        document.getElementById('playerPosBadge').textContent = `${player?.pos || '—'} • ${state.selectedTeam}`;
+        document.getElementById('playerMetaLine').textContent = player && player.logs?.length
+          ? `Δεν υπάρχουν ματς για το φίλτρο «${getLocationLabel()}».`
+          : 'Πάτησε «Φόρτωση Real Stats (API)» για να τραβήξεις πραγματικά box scores.';
+        document.getElementById('kpiHitPct').textContent = '—';
+        document.getElementById('kpiHitFraction').textContent = '0/0';
+        document.getElementById('kpiAvgVal').textContent = '—';
+        document.getElementById('kpiDiffLine').textContent = '—';
+        document.getElementById('kpiFairOdds').textContent = '—';
+        document.getElementById('kpiLastGame').textContent = '—';
+        document.getElementById('kpiLastGameOpp').textContent = '—';
+        document.getElementById('logsCountLabel').textContent = '0 ματς';
+        chartContainer.innerHTML = `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">Δεν υπάρχουν ματς με το επιλεγμένο φίλτρο έδρας.</div>`;
+        return;
+      }
+
+      const lastLog = filteredPlayerLogs[0];
+      document.getElementById('playerAvatar').textContent = player.name.split(' ').map(w => w[0]).slice(0, 2).join('');
+      document.getElementById('playerName').textContent = player.name;
+      document.getElementById('playerPosBadge').textContent = `${player.pos} • ${player.team}`;
+      document.getElementById('playerMetaLine').innerHTML =
+        `Τελευταίο real ματς: <span class="text-slate-200 font-semibold">${lastLog.date} ${lastLog.isHome ? 'vs' : '@'} ${lastLog.opp} (${lastLog.result})</span> • Φίλτρο: <span class="text-blue-300 font-semibold">${getLocationLabel()} (${filteredPlayerLogs.length}G)</span>`;
+
+      const sliceLogs = filteredPlayerLogs.slice(0, state.windowSize);
+      const values = sliceLogs.map(l => l[state.selectedStat] ?? 0);
+      const hits = values.filter(v => state.propSide === 'OVER' ? v > state.customLine : v < state.customLine).length;
+      const hitRate = sliceLogs.length ? hits / sliceLogs.length : 0;
+      const hitPct = Math.round(hitRate * 100);
+      const avgWin = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+      const diff = avgWin - state.customLine;
+
+      const kpiPct = document.getElementById('kpiHitPct');
+      kpiPct.textContent = `${hitPct}%`;
+      kpiPct.className = `font-mono text-xl font-extrabold ${hitPct >= 70 ? 'text-emerald-400' : hitPct >= 50 ? 'text-amber-400' : 'text-rose-400'}`;
+      document.getElementById('kpiHitFraction').textContent = `(${hits}/${sliceLogs.length})`;
+
+      document.getElementById('kpiAvgVal').textContent = avgWin.toFixed(1);
+      const diffEl = document.getElementById('kpiDiffLine');
+      diffEl.textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)} vs Όριο`;
+      diffEl.className = `font-mono text-xs font-semibold ${(state.propSide === 'OVER' && diff >= 0) || (state.propSide === 'UNDER' && diff <= 0) ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      document.getElementById('kpiFairOdds').textContent = formatFairOdds(hitRate);
+
+      const lastVal = values[0] ?? 0;
+      const lastHit = state.propSide === 'OVER' ? lastVal > state.customLine : lastVal < state.customLine;
+      const lastEl = document.getElementById('kpiLastGame');
+      lastEl.textContent = lastVal;
+      lastEl.className = `font-mono text-xl font-extrabold ${lastHit ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('kpiLastGameOpp').textContent = `${sliceLogs[0].isHome ? 'vs' : '@'} ${sliceLogs[0].opp}`;
+      document.getElementById('logsCountLabel').textContent = `${sliceLogs.length} ματς (${getLocationLabel()} • L${state.windowSize})`;
+
+      const chronoLogs = [...sliceLogs].reverse();
+      const maxVal = Math.max(...values, state.customLine * 1.25, 3);
+      const linePct = Math.min(94, Math.max(6, (state.customLine / maxVal) * 100));
+
+      const lineEl = document.createElement('div');
+      lineEl.className = 'absolute left-0 right-0 border-t-2 border-dashed border-amber-400/90 z-10 pointer-events-none flex justify-end';
+      lineEl.style.bottom = `${linePct}%`;
+      lineEl.innerHTML = `<span class="-mt-5 px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-mono text-[10px] font-extrabold shadow">ΟΡΙΟ ${state.customLine.toFixed(1)}</span>`;
+      chartContainer.appendChild(lineEl);
+
+      chronoLogs.forEach(log => {
+        const val = log[state.selectedStat] ?? 0;
+        const isHit = state.propSide === 'OVER' ? val > state.customLine : val < state.customLine;
+        const heightPct = Math.max(8, (val / maxVal) * 100);
+        const col = document.createElement('div');
+        col.className = 'flex-1 h-full flex flex-col justify-end items-center min-w-[12px]';
+        col.innerHTML = `
+          <span class="font-mono text-[9px] sm:text-[10px] font-extrabold mb-1 ${isHit ? 'text-emerald-400' : 'text-rose-400'}">${val}</span>
+          <div class="w-full max-w-[26px] rounded-t-lg ${isHit ? 'bg-gradient-to-t from-emerald-600/80 to-emerald-400' : 'bg-gradient-to-t from-rose-600/75 to-rose-400/90'}" style="height: ${heightPct}%"></div>
+          <span class="block font-mono text-[8px] font-bold text-slate-300 mt-1 truncate max-w-full">${log.isHome ? 'vs' : '@'} ${log.opp}</span>
+          <span class="block font-mono text-[7px] text-slate-500">${log.date}</span>
+        `;
+        chartContainer.appendChild(col);
+      });
+
+      sliceLogs.forEach((log, idx) => {
+        const val = log[state.selectedStat] ?? 0;
+        const isHit = state.propSide === 'OVER' ? val > state.customLine : val < state.customLine;
+        const hl = (k) => state.selectedStat === k ? (isHit ? 'text-emerald-400 font-extrabold' : 'text-rose-400 font-extrabold') : 'text-slate-200';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-bgHover/60 transition';
+        tr.innerHTML = `
+          <td class="py-1.5 px-1.5 text-slate-300">${log.date} ${idx === 0 ? '<span class="px-1 text-[9px] rounded bg-blue-500/20 text-blue-300">G1</span>' : ''}</td>
+          <td class="py-1.5 px-1.5 text-slate-200 font-bold">${log.isHome ? 'vs' : '@'} ${log.opp}</td>
+          <td class="py-1.5 px-1.5 text-center text-slate-400">${log.min}'</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('pts')}">${log.pts}</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('reb')}">${log.reb}</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('ast')}">${log.ast}</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('stl')}">${log.stl}</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('blk')}">${log.blk}</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('fg3')}">${log.fg3}</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('fg2')}">${log.fg2}</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('tov')}">${log.tov}</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('pra')}">${log.pra}</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('pr')}">${log.pr}</td>
+          <td class="py-1.5 px-1.5 text-center ${hl('ra')}">${log.ra}</td>
+          <td class="py-1.5 px-1.5 text-right text-slate-400">${log.result}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function evaluateLegOnGame(leg, playerLogs, teamLogs) {
+      if (leg.kind === 'player') {
+        const g = playerLogs[leg.idx];
+        if (!g) return null;
+        const v = g[leg.statKey] ?? 0;
+        return leg.side === 'OVER' ? v > leg.line : v < leg.line;
+      }
+      const tg = teamLogs[leg.idx];
+      if (!tg) return null;
+      return evaluateTeamMarketOnGame(leg.teamPropType, leg.side, leg.line, tg);
+    }
+
+    function addCurrentPlayerLegToCombo() {
+      const player = getActivePlayer();
+      if (!player || !player.logs?.length) {
+        showToast('Δεν υπάρχουν πραγματικά logs για προσθήκη.');
+        return;
+      }
+      const sc = STAT_CONFIGS.find(s => s.key === state.selectedStat);
+      const leg = {
+        id: `p_${player.id}_${sc.key}_${state.propSide}_${state.customLine}`,
+        kind: 'player',
+        playerId: player.id,
+        playerName: player.name,
+        team: player.team,
+        statKey: sc.key,
+        statLabel: sc.label,
+        side: state.propSide,
+        line: state.customLine
+      };
+
+      const idx = state.comboLegs.findIndex(l => l.kind === 'player' && l.playerId === leg.playerId && l.statKey === leg.statKey);
+      if (idx >= 0) state.comboLegs[idx] = leg;
+      else state.comboLegs.push(leg);
+
+      showToast(`${leg.playerName} ${leg.side} ${leg.line.toFixed(1)} ${leg.statLabel}`);
+      renderCombo();
+    }
+
+    function addBarTeamLegToCombo() {
+      const teamAbbr = state.selectedTeam;
+      const tLogs = state.teamGameLogs[teamAbbr] || [];
+      if (!tLogs.length) {
+        showToast(`Δεν υπάρχουν ομαδικά ματς για ${teamAbbr}. Πάτησε Φόρτωση Real Stats.`);
+        return;
+      }
+
+      const market = document.getElementById('barTeamMarketSelect').value;
+      const side = document.getElementById('barTeamSideSelect').value;
+      const line = Number(document.getElementById('barTeamLineInput').value) || 0;
+
+      let title = '';
+      if (market === 'win') {
+        title = `${teamAbbr} ${side === 'UNDER' ? 'Ήττα (ML)' : 'Νίκη (ML)'}`;
+      } else if (market === 'spread') {
+        const sLine = line >= 0 ? `+${line.toFixed(1)}` : line.toFixed(1);
+        title = `${teamAbbr} Χάντικαπ ${sLine} (${side === 'UNDER' ? 'Κόντρα' : 'Κάλυψη'})`;
+      } else if (market === 'team_pts') {
+        title = `${teamAbbr} Πόντοι ${side} ${line.toFixed(1)}`;
+      } else {
+        title = `Σύνολο Πόντων ${side} ${line.toFixed(1)}`;
+      }
+
+      state.comboLegs.push({
+        id: `t_${teamAbbr}_${market}_${side}_${line}_${Date.now()}`,
+        kind: 'team',
+        team: teamAbbr,
+        teamPropType: market,
+        title,
+        side,
+        line
+      });
+
+      showToast(`Προστέθηκε: ${title}`);
+      renderCombo();
+    }
+
+    function renderCombo() {
+      const container = document.getElementById('comboLegsContainer');
+      document.getElementById('mobileComboBadge').textContent = state.comboLegs.length;
+      document.getElementById('comboWindowLabel').textContent = `${getLocationLabel()} • L${state.windowSize}`;
+
+      container.innerHTML = '';
+      if (state.comboLegs.length === 0) {
+        container.innerHTML = `
+          <div class="bg-bgBase border border-dashed border-borderSubtle rounded-xl p-4 text-center text-xs text-slate-400">
+            Πρόσθεσε <strong>Player Props</strong> ή <strong>Νίκη / Χάντικαπ / Πόντους Ομάδας</strong>.
+          </div>
+        `;
+        document.getElementById('jointHitPct').textContent = '—';
+        document.getElementById('jointHitFraction').textContent = `0/${state.windowSize}`;
+        document.getElementById('jointFairOdds').textContent = 'Δίκαιη: —';
+        document.getElementById('jointProgressBar').style.width = '0%';
+        document.getElementById('indepProbPct').textContent = '—';
+        document.getElementById('indepFairOdds').textContent = '(@—)';
+        return;
+      }
+
+      let indepProb = 1.0;
+      const resolved = state.comboLegs.map(leg => {
+        const p = leg.kind === 'player'
+          ? (state.playersByTeam[leg.team] || []).find(x => x.id === leg.playerId)
+          : null;
+        const pLogs = filterLogsByLocation(p ? p.logs : []).slice(0, state.windowSize);
+        const tLogs = filterLogsByLocation(state.teamGameLogs[leg.team] || []).slice(0, state.windowSize);
+        const totalGames = leg.kind === 'player' ? pLogs.length : tLogs.length;
+
+        let hits = 0;
+        for (let i = 0; i < totalGames; i++) {
+          if (evaluateLegOnGame({ ...leg, idx: i }, pLogs, tLogs) === true) hits++;
+        }
+
+        const prob = totalGames > 0 ? hits / totalGames : 0;
+        indepProb *= prob;
+        return { ...leg, pLogs, tLogs, totalGames, hits, prob };
+      });
+
+      resolved.forEach((leg, i) => {
+        const pct = Math.round(leg.prob * 100);
+        const labelText = leg.kind === 'player'
+          ? `${leg.playerName} (${leg.team}): ${leg.side} ${leg.line.toFixed(1)} ${leg.statLabel}`
+          : leg.title;
+
+        const card = document.createElement('div');
+        card.className = 'bg-bgBase border border-borderSubtle rounded-xl p-2.5 flex items-center justify-between gap-2';
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-white truncate">${labelText}</div>
+            <div class="text-[11px] font-mono font-bold mt-1 text-emerald-400">
+              ${leg.hits}/${leg.totalGames} <span class="text-slate-400 font-normal">(${pct}%)</span>
+            </div>
+          </div>
+          <button class="w-7 h-7 rounded-lg bg-bgCard hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 text-xs cursor-pointer">✕</button>
+        `;
+        card.querySelector('button').onclick = () => {
+          state.comboLegs.splice(i, 1);
+          renderCombo();
+        };
+        container.appendChild(card);
+      });
+
+      const evalLen = Math.max(1, ...resolved.map(r => r.totalGames));
+      let jointHits = 0;
+      for (let g = 0; g < evalLen; g++) {
+        const allOk = resolved.every(r => evaluateLegOnGame({ ...r, idx: g }, r.pLogs, r.tLogs) === true);
+        if (allOk) jointHits++;
+      }
+
+      const jointProb = jointHits / evalLen;
+      const jointPct = Math.round(jointProb * 100);
+      const indepPct = Math.round(indepProb * 100);
+
+      document.getElementById('jointHitFraction').textContent = `${jointHits}/${evalLen} Κοινά`;
+      document.getElementById('jointHitPct').textContent = `${jointPct}%`;
+      document.getElementById('jointFairOdds').textContent = `Δίκαιη: ${formatFairOdds(jointProb)}`;
+      document.getElementById('jointProgressBar').style.width = `${jointPct}%`;
+      document.getElementById('indepProbPct').textContent = `${indepPct}%`;
+      document.getElementById('indepFairOdds').textContent = `(${formatFairOdds(indepProb)})`;
+    }
+
+    function refreshAll() {
+      renderGamesOrTeams();
+      renderRoster();
+      renderCenter();
+      renderCombo();
+    }
+
+    function bindEvents() {
+      document.getElementById('modeTodayBtn').onclick = () => { setNavMode('TODAY'); refreshAll(); };
+      document.getElementById('modeAllTeamsBtn').onclick = () => { setNavMode('ALL_TEAMS'); refreshAll(); };
+
+      document.querySelectorAll('.div-pill').forEach(pill => {
+        pill.onclick = () => {
+          state.selectedDivision = pill.dataset.div;
+          document.querySelectorAll('.div-pill').forEach(p => {
+            p.className = p === pill
+              ? 'div-pill px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer'
+              : 'div-pill px-2.5 py-1 rounded-lg bg-bgCard text-slate-400 hover:text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer';
+          });
+          renderGamesOrTeams();
+        };
+      });
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderGamesOrTeams();
+        renderRoster();
+      });
+
+      document.querySelectorAll('.loc-btn').forEach(btn => {
+        btn.onclick = () => {
+          state.locationFilter = btn.dataset.loc;
+          refreshAll();
+        };
+      });
+
+      document.querySelectorAll('.win-btn').forEach(btn => {
+        btn.onclick = () => {
+          state.windowSize = Number(btn.dataset.win);
+          refreshAll();
+        };
+      });
+
+      document.getElementById('btnSideOver').onclick = () => { state.propSide = 'OVER'; renderCenter(); };
+      document.getElementById('btnSideUnder').onclick = () => { state.propSide = 'UNDER'; renderCenter(); };
+      document.getElementById('btnLineMinus').onclick = () => { state.customLine = Math.max(0.5, Number((state.customLine - 0.5).toFixed(1))); renderCenter(); };
+      document.getElementById('btnLinePlus').onclick = () => { state.customLine = Number((state.customLine + 0.5).toFixed(1)); renderCenter(); };
+
+      document.getElementById('btnAddToCombo').onclick = addCurrentPlayerLegToCombo;
+
+      document.getElementById('barTeamMarketSelect').addEventListener('change', (e) => {
+        const m = e.target.value;
+        const lineInput = document.getElementById('barTeamLineInput');
+        if (m === 'win') lineInput.value = '0';
+        else if (m === 'spread') lineInput.value = '-4.5';
+        else if (m === 'team_pts') lineInput.value = '112.5';
+        else if (m === 'game_total') lineInput.value = '225.5';
+        updateTeamBarPreview();
+      });
+
+      document.getElementById('barTeamSideSelect').addEventListener('change', updateTeamBarPreview);
+      document.getElementById('barTeamLineInput').addEventListener('input', updateTeamBarPreview);
+
+      document.getElementById('btnTeamLineMinus').onclick = () => {
+        const inp = document.getElementById('barTeamLineInput');
+        inp.value = Number(((Number(inp.value) || 0) - 0.5).toFixed(1));
+        updateTeamBarPreview();
+      };
+
+      document.getElementById('btnTeamLinePlus').onclick = () => {
+        const inp = document.getElementById('barTeamLineInput');
+        inp.value = Number(((Number(inp.value) || 0) + 0.5).toFixed(1));
+        updateTeamBarPreview();
+      };
+
+      document.querySelectorAll('.team-preset-btn').forEach(btn => {
+        btn.onclick = () => {
+          const val = Number(btn.dataset.preset);
+          const marketSel = document.getElementById('barTeamMarketSelect');
+          const lineInput = document.getElementById('barTeamLineInput');
+          if (val === 0) marketSel.value = 'win';
+          else if (Math.abs(val) <= 20) marketSel.value = 'spread';
+          else if (val < 160) marketSel.value = 'team_pts';
+          else marketSel.value = 'game_total';
+          lineInput.value = String(val);
+          updateTeamBarPreview();
+        };
+      });
+
+      document.getElementById('btnAddBarTeamToCombo').onclick = addBarTeamLegToCombo;
+
+      document.getElementById('btnClearCombo').onclick = () => { state.comboLegs = []; renderCombo(); showToast('Το Combo καθαρίστηκε.'); };
+
+      document.getElementById('btnCopyCombo').onclick = () => {
+        if (state.comboLegs.length === 0) {
+          showToast('Πρόσθεσε πρώτα τουλάχιστον 1 επιλογή!');
+          return;
+        }
+        const lines = state.comboLegs.map(l => l.kind === 'player'
+          ? `• ${l.playerName} (${l.team}): ${l.side} ${l.line.toFixed(1)} ${l.statLabel}`
+          : `• ${l.title}`);
+        const text = `🏀 PropLab NBA Combo (${getLocationLabel()} • L${state.windowSize})\n${lines.join('\n')}\n📊 Κοινή: ${document.getElementById('jointHitPct').textContent} | ${document.getElementById('jointFairOdds').textContent}`;
+        navigator.clipboard?.writeText(text).catch(() => {});
+        showToast('Το δελτίο Combo αντιγράφηκε!');
+      };
+
+      document.getElementById('btnMobileCombo').onclick = () => {
+        const d = document.getElementById('comboDrawerPanel');
+        d.classList.toggle('hidden');
+        d.classList.toggle('flex');
+        d.scrollIntoView({ behavior: 'smooth' });
+      };
+
+      document.getElementById('btnRefreshSlate').onclick = async () => {
+        await fetchScheduleAndResults();
+        await syncRealBoxScoresFromAPI({ daysBack: 14, onlyNew: true });
+      };
+
+      document.getElementById('btnSyncRealStats').onclick = async () => {
+        await syncRealBoxScoresFromAPI({ daysBack: 55, onlyNew: false });
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      bindEvents();
+
+      const cached = loadRealCache();
+      const hasCache = Boolean(cached?.playersByTeam);
+      if (hasCache) {
+        state.playersByTeam = cached.playersByTeam;
+        state.teamGameLogs = cached.teamGameLogs || {};
+        const firstTeam = ALL_30_TEAMS.find(t => (state.playersByTeam[t.abbr] || []).length > 0);
+        if (firstTeam) {
+          state.selectedTeam = firstTeam.abbr;
+          state.selectedPlayerId = state.playersByTeam[firstTeam.abbr][0].id;
+          state.customLine = getDefaultLine(state.playersByTeam[firstTeam.abbr][0], state.selectedStat);
+        }
+      }
+
+      refreshAll();
+      await fetchScheduleAndResults();
+      await syncRealBoxScoresFromAPI({
+        daysBack: hasCache ? 20 : 55,
+        onlyNew: hasCache,
+        silentToast: true
+      });
+    });
   </script>
 </body>
 </html>
