@@ -354,7 +354,7 @@
           </button>
         </div>
 
-        <!-- SMART SUGGESTION CONTROLS: COUNT (2-15) + SINGLE PLAYER MODE -->
+        <!-- SMART SUGGESTION CONTROLS: COUNT (2-15) + MIN MINUTES + SINGLE PLAYER MODE -->
         <div class="bg-bgBase/90 border border-amber-500/25 rounded-xl p-2.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <label for="suggestCountSelect" class="text-[11px] font-bold text-amber-300">Πλήθος πρότασης:</label>
@@ -370,6 +370,16 @@
               <option value="10">10 props</option>
               <option value="12">12 props</option>
               <option value="15">15 props</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <label for="minMinutesSelect" class="text-[11px] font-bold text-slate-300">Ελάχ. λεπτά (MIN):</label>
+            <select id="minMinutesSelect" class="bg-bgCard border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-extrabold text-blue-300 outline-none focus:border-blue-400 cursor-pointer">
+              <option value="18">18+ λεπτά</option>
+              <option value="22" selected>22+ λεπτά</option>
+              <option value="25">25+ λεπτά</option>
+              <option value="28">28+ λεπτά</option>
             </select>
           </div>
 
@@ -497,6 +507,7 @@
       propSide: 'OVER',
       customLine: 0.5,
       suggestCount: 6,
+      minMinutes: 22,
       onlySelectedPlayer: false,
       comboLegs: [],
       isSyncing: false,
@@ -1411,10 +1422,12 @@
       const candidates = new Set();
 
       if (lowStat) {
-        if (safeAvg >= 0.7) candidates.add(0.5);
-        if (safeAvg >= 1.5) candidates.add(1.5);
-        if (safeAvg >= 2.4) candidates.add(2.5);
+        if (safeAvg >= 0.8) candidates.add(0.5);
+        if (safeAvg >= 1.6) candidates.add(1.5);
+        if (safeAvg >= 2.5) candidates.add(2.5);
       } else {
+        // Κατώτατο όριο ~80% του μέσου όρου ώστε να μην πετάει τεχνητά χαμηλά lines
+        const minAllowedLine = Math.max(0.5, safeAvg * 0.80);
         const baseHalf = Math.floor(safeAvg) + 0.5;
         const rawSteps = [
           baseHalf - 2.0,
@@ -1424,9 +1437,9 @@
           baseHalf + 2.0
         ];
         rawSteps.forEach(line => {
-          if (line < 0.5) return;
+          if (line < minAllowedLine) return;
           const diffPct = Math.abs(line - safeAvg) / safeAvg;
-          if (diffPct <= 0.18 || Math.abs(line - safeAvg) <= 1.5) {
+          if (diffPct <= 0.22 || Math.abs(line - safeAvg) <= 1.5) {
             candidates.add(Number(line.toFixed(1)));
           }
         });
@@ -1437,6 +1450,7 @@
 
     function suggestComboFromSlate() {
       const targetCount = Math.max(2, Math.min(15, Number(state.suggestCount) || 6));
+      const minMins = Number(state.minMinutes) || 22;
       const activePlayer = getActivePlayer();
       const singlePlayerMode = Boolean(state.onlySelectedPlayer && activePlayer);
 
@@ -1470,10 +1484,13 @@
         const pLogs = filterLogsByLocation(player.logs || []).slice(0, evalWindow);
         if (pLogs.length < 4) return;
 
+        const avgMin = pLogs.reduce((s, g) => s + (g.min ?? 0), 0) / pLogs.length;
+        if (avgMin < minMins) return;
+
         STAT_CONFIGS.forEach(sc => {
           const vals = pLogs.map(g => g[sc.key] ?? 0);
           const winAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
-          if (winAvg < 0.7) return;
+          if (winAvg < 0.8) return;
 
           const linesToTest = getRealisticCandidateLines(winAvg, sc.key);
           linesToTest.forEach(line => {
@@ -1539,16 +1556,16 @@
 
       if (picked.length < 2) {
         showToast(singlePlayerMode
-          ? `Δεν βρέθηκαν αρκετά σταθερά props για ${activePlayer.name} στο L${evalWindow}.`
-          : 'Δεν βρέθηκαν αρκετά props με τα τρέχοντα δεδομένα/φίλτρα.');
+          ? `Δεν βρέθηκαν αρκετά σταθερά props για ${activePlayer.name} (${minMins}'+ • L${evalWindow}).`
+          : `Δεν βρέθηκαν αρκετά props (${minMins}'+ • L${evalWindow}). Δοκίμασε χαμηλότερα λεπτά.`);
         return;
       }
 
       state.comboLegs = picked;
       renderCombo();
       showToast(singlePlayerMode
-        ? `Προτάθηκαν ${picked.length} props για ${activePlayer.name} (L${evalWindow}).`
-        : `Προτάθηκαν ${picked.length} επιλογές κοντά στον μέσο όρο.`);
+        ? `Προτάθηκαν ${picked.length} props για ${activePlayer.name} (${minMins}'+ • L${evalWindow}).`
+        : `Προτάθηκαν ${picked.length} επιλογές (${minMins}'+ • L${evalWindow}).`);
     }
 
     function addCurrentPlayerLegToCombo() {
@@ -1633,7 +1650,7 @@
       if (state.comboLegs.length === 0) {
         container.innerHTML = `
           <div class="bg-bgBase border border-dashed border-borderSubtle rounded-xl p-4 text-center text-xs text-slate-400">
-            Πρόσθεσε <strong>Player Props</strong>, <strong>Νίκη / Χάντικαπ / Πόντους Ομάδας</strong> ή επίλεξε πλήθος & πάτησε <strong>✨ Δημιουργία Πρότασης Combo</strong>.
+            Πρόσθεσε <strong>Player Props</strong>, <strong>Νίκη / Χάντικαπ / Πόντους Ομάδας</strong> ή ρύθμισε πλήθος & λεπτά και πάτησε <strong>✨ Δημιουργία Πρότασης Combo</strong>.
           </div>
         `;
         document.getElementById('jointHitPct').textContent = '—';
@@ -1800,6 +1817,10 @@
 
       document.getElementById('suggestCountSelect').addEventListener('change', (e) => {
         state.suggestCount = Number(e.target.value) || 6;
+      });
+
+      document.getElementById('minMinutesSelect').addEventListener('change', (e) => {
+        state.minMinutes = Number(e.target.value) || 22;
       });
 
       document.getElementById('onlySelectedPlayerCheck').addEventListener('change', (e) => {
