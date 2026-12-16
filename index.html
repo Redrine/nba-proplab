@@ -393,11 +393,6 @@
             </select>
           </div>
 
-          <label class="flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer select-none pt-0.5">
-            <input id="onlySelectedPlayerCheck" type="checkbox" class="rounded border-borderSubtle bg-bgCard text-amber-400 focus:ring-0 cursor-pointer" />
-            <span id="onlySelectedPlayerLabel" class="truncate">Μόνο ο επιλεγμένος παίκτης</span>
-          </label>
-
           <button id="btnSuggestCombo" class="w-full py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs font-extrabold text-amber-200 transition cursor-pointer">
             ✨ Δημιουργία Πρότασης Combo
           </button>
@@ -521,7 +516,6 @@
       suggestCount: 6,
       minMinutes: 22,
       suggestScope: 'AUTO',
-      onlySelectedPlayer: false,
       comboLegs: [],
       isSyncing: false,
       lastSyncedAt: null
@@ -585,7 +579,6 @@
         return g ? [g.home] : [state.selectedTeam];
       }
 
-      // AUTO
       if (state.navMode === 'TODAY' && g) {
         return [g.away, g.home];
       }
@@ -1488,7 +1481,6 @@
       const safeAvg = Number(avg) || 0;
       if (safeAvg <= 0) return [];
       const candidates = new Set();
-      // Κατώτατο όριο: το πολύ 0.5 κάτω από τον μέσο όρο (π.χ. 6.5 -> >= 6.0, 5.8 -> >= 5.3)
       const minAllowedLine = Math.max(0.5, safeAvg - 0.5);
       const baseHalf = Math.floor(safeAvg) + 0.5;
       const rawSteps = [baseHalf - 0.5, baseHalf, baseHalf + 0.5, baseHalf + 1.0, baseHalf + 1.5, baseHalf + 2.0];
@@ -1507,26 +1499,12 @@
     function suggestComboFromSlate() {
       const targetCount = Math.max(2, Math.min(15, Number(state.suggestCount) || 6));
       const minMins = Number(state.minMinutes) || 22;
-      const activePlayer = getActivePlayer();
-      const singlePlayerMode = Boolean(state.onlySelectedPlayer && activePlayer);
+      const teamsToSearch = resolveSuggestionTeams();
 
-      if (state.onlySelectedPlayer && !activePlayer) {
-        showToast('Επίλεξε πρώτα έναν παίκτη.');
-        return;
-      }
-
-      const teamsToSearch = singlePlayerMode
-        ? [activePlayer.team]
-        : resolveSuggestionTeams();
-
-      let candidatePlayers = [];
-      if (singlePlayerMode) {
-        candidatePlayers = [activePlayer];
-      } else {
-        teamsToSearch.forEach(teamAbbr => {
-          (state.playersByTeam[teamAbbr] || []).forEach(p => candidatePlayers.push(p));
-        });
-      }
+      const candidatePlayers = [];
+      teamsToSearch.forEach(teamAbbr => {
+        (state.playersByTeam[teamAbbr] || []).forEach(p => candidatePlayers.push(p));
+      });
 
       const evalWindow = Math.max(5, Math.min(30, state.windowSize || 10));
       const allowedConfigs = STAT_CONFIGS.filter(sc => SUGGEST_ALLOWED_STATS.includes(sc.key));
@@ -1550,11 +1528,9 @@
           linesToTest.forEach(line => {
             const hits = vals.filter(v => v > line).length;
             const rate = hits / vals.length;
-            const minRate = singlePlayerMode ? 0.55 : 0.6;
-            if (rate < minRate) return;
+            if (rate < 0.6) return;
 
             const closeness = 1 - Math.min(0.4, Math.abs(line - winAvg) / Math.max(1, winAvg));
-            // Χαμηλότατη προτεραιότητα στα TO ώστε να έρχονται τελευταία όταν υπάρχουν άλλες επιλογές
             const tovPenalty = sc.key === 'tov' ? -65 : 0;
             const score = rate * 100 + closeness * 10 + Math.min(6, vals.length * 0.3) + tovPenalty;
 
@@ -1582,8 +1558,7 @@
       const picked = [];
       const usedPlayerStatPairs = new Set();
 
-      // Αν επιλέχθηκαν και οι 2 ομάδες ενός ματς, φροντίζουμε να μπαίνουν επιλογές και από τις δύο πλευρές
-      if (!singlePlayerMode && teamsToSearch.length === 2 && targetCount >= 2) {
+      if (teamsToSearch.length === 2 && targetCount >= 2) {
         for (const teamAbbr of teamsToSearch) {
           const bestForTeam = candidates.find(item => {
             const pairKey = `${item.playerId}__${item.statKey}`;
@@ -1703,14 +1678,6 @@
 
     function renderCombo() {
       syncSuggestScopeSelectUI();
-
-      const activePlayer = getActivePlayer();
-      const playerLabelEl = document.getElementById('onlySelectedPlayerLabel');
-      if (playerLabelEl) {
-        playerLabelEl.textContent = activePlayer
-          ? `Μόνο ${activePlayer.name} (L${state.windowSize})`
-          : 'Μόνο ο επιλεγμένος παίκτης';
-      }
 
       const container = document.getElementById('comboLegsContainer');
       document.getElementById('mobileComboBadge').textContent = state.comboLegs.length;
@@ -1867,7 +1834,7 @@
         const inp = document.getElementById('barTeamLineInput');
         inp.value = Number(((Number(inp.value) || 0) + 0.5).toFixed(1));
         updateTeamBarPreview();
-      };
+      });
 
       document.querySelectorAll('.team-preset-btn').forEach(btn => {
         btn.onclick = () => {
@@ -1895,11 +1862,6 @@
 
       document.getElementById('suggestScopeSelect').addEventListener('change', (e) => {
         state.suggestScope = e.target.value;
-      });
-
-      document.getElementById('onlySelectedPlayerCheck').addEventListener('change', (e) => {
-        state.onlySelectedPlayer = Boolean(e.target.checked);
-        renderCombo();
       });
 
       document.getElementById('btnSuggestCombo').onclick = suggestComboFromSlate;
