@@ -1418,28 +1418,27 @@
     function getRealisticCandidateLines(avg, statKey) {
       const safeAvg = Number(avg) || 0;
       if (safeAvg <= 0) return [];
-      const lowStat = ['stl', 'blk', 'fg3', 'tov'].includes(statKey);
+      const coreOverOnly = ['pts', 'reb', 'ast'].includes(statKey);
       const candidates = new Set();
+      const baseHalf = Math.floor(safeAvg) + 0.5;
 
-      if (lowStat) {
-        if (safeAvg >= 0.8) candidates.add(0.5);
-        if (safeAvg >= 1.6) candidates.add(1.5);
-        if (safeAvg >= 2.5) candidates.add(2.5);
-      } else {
-        // Κατώτατο όριο ~80% του μέσου όρου ώστε να μην πετάει τεχνητά χαμηλά lines
+      if (coreOverOnly) {
+        // Για PTS, REB, AST κρατάμε κατώτατο όριο ~80% του μέσου όρου και όρια κοντά στο line
         const minAllowedLine = Math.max(0.5, safeAvg * 0.80);
-        const baseHalf = Math.floor(safeAvg) + 0.5;
-        const rawSteps = [
-          baseHalf - 2.0,
-          baseHalf - 1.0,
-          baseHalf,
-          baseHalf + 1.0,
-          baseHalf + 2.0
-        ];
+        const rawSteps = [baseHalf - 1.0, baseHalf, baseHalf + 1.0];
         rawSteps.forEach(line => {
           if (line < minAllowedLine) return;
-          const diffPct = Math.abs(line - safeAvg) / safeAvg;
-          if (diffPct <= 0.22 || Math.abs(line - safeAvg) <= 1.5) {
+          if (Math.abs(line - safeAvg) <= 1.8) {
+            candidates.add(Number(line.toFixed(1)));
+          }
+        });
+      } else {
+        // Για υπόλοιπες κατηγορίες κρατάμε γραμμές ακριβώς κοντά στον μέσο όρο (χωρίς μακρινά βήματα)
+        const rawSteps = [baseHalf - 1.0, baseHalf, baseHalf + 1.0];
+        rawSteps.forEach(line => {
+          if (line < 0.5) return;
+          const diffPct = Math.abs(line - safeAvg) / Math.max(1, safeAvg);
+          if (diffPct <= 0.22 || Math.abs(line - safeAvg) <= 1.2) {
             candidates.add(Number(line.toFixed(1)));
           }
         });
@@ -1492,19 +1491,26 @@
           const winAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
           if (winAvg < 0.8) return;
 
+          const coreOverOnly = ['pts', 'reb', 'ast'].includes(sc.key);
+          const allowedSides = coreOverOnly ? ['OVER'] : ['OVER', 'UNDER'];
           const linesToTest = getRealisticCandidateLines(winAvg, sc.key);
+
           linesToTest.forEach(line => {
-            ['OVER', 'UNDER'].forEach(side => {
-              if (side === 'OVER' && line > winAvg * 1.15) return;
-              if (side === 'UNDER' && line < winAvg * 0.85) return;
+            allowedSides.forEach(side => {
+              if (coreOverOnly) {
+                if (line > winAvg * 1.12) return;
+              } else {
+                // Στις υπόλοιπες κατηγορίες κρατάμε μόνο όρια πολύ κοντά στον μέσο όρο
+                if (Math.abs(line - winAvg) > Math.max(1.2, winAvg * 0.2)) return;
+              }
 
               const hits = vals.filter(v => side === 'OVER' ? v > line : v < line).length;
               const rate = hits / vals.length;
               const minRate = singlePlayerMode ? 0.6 : 0.7;
               if (rate < minRate) return;
 
-              const closeness = 1 - Math.min(0.25, Math.abs(line - winAvg) / Math.max(1, winAvg));
-              const score = rate * 100 + closeness * 8 + Math.min(6, vals.length * 0.3);
+              const closeness = 1 - Math.min(0.3, Math.abs(line - winAvg) / Math.max(1, winAvg));
+              const score = rate * 100 + closeness * 10 + Math.min(6, vals.length * 0.3);
 
               candidates.push({
                 id: `p_${player.id}_${sc.key}_${side}_${line}`,
