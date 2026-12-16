@@ -24,7 +24,7 @@ button.go{background:var(--ac);color:#1a1200;border-color:var(--ac);font-weight:
 .g div{display:flex;justify-content:space-between;color:var(--mu);font-size:13px}
 .g span{color:var(--tx)}
 .wrap{overflow-x:auto;border:1px solid var(--bd);border-radius:10px}
-table{border-collapse:collapse;width:100%;min-width:760px}
+table{border-collapse:collapse;width:100%;min-width:960px}
 th,td{padding:8px 9px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
 th{color:var(--mu);font-weight:500;font-size:12px;background:var(--card)}
 th:first-child,td:first-child{text-align:left}
@@ -58,7 +58,7 @@ td input{width:64px;text-align:right;padding:5px 6px}
 const ESPN='https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
 const $=id=>document.getElementById(id);
 const W=[5,10,15,20,25,30],WT={5:.30,10:.25,15:.20,20:.12,25:.07,30:.06};
-const S={games:[],tg:{},lines:{},ex:new Set(),mode:'reb',loaded:false,all:false};
+const S={games:[],tg:{},lines:{},odds:{},ex:new Set(),mode:'reb',loaded:false,all:false};
 const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
 const split=v=>{const p=String(v||'0-0').split('-');return[num(p[0]),num(p[1])]};
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
@@ -185,16 +185,18 @@ function render(){
   rows.sort((x,y)=>sortBy==='proj'?y.proj-x.proj:(y.proj-y.avg)-(x.proj-x.avg));
   const shown=S.all?rows:rows.slice(0,30);
   const hd=mode==='reb'?'DREB μ.ό. → προβολή':'3PA / 3P%';
-  let h=`<div class="wrap"><table><tr><th>Παίκτης</th><th>Αντίπαλος</th><th>MIN</th><th>Μ.Ο.</th><th>Προβολή</th><th>Matchup</th><th>${hd}</th><th>Γραμμή</th><th>Edge</th><th>Hit</th><th></th></tr>`;
+  let h=`<div class="wrap"><table><tr><th>Παίκτης</th><th>Αντίπαλος</th><th>MIN</th><th>Μ.Ο.</th><th>Προβολή</th><th>Matchup</th><th>${hd}</th><th>Γραμμή</th><th>Edge</th><th>Hit</th><th>Δίκαιη απόδοση</th><th>Απόδοση στοιχ.</th><th>Value</th><th></th></tr>`;
   for(const r of shown){
     const ln=S.lines[r.key],has=ln!==undefined&&ln!=='';
     const edge=has?r.proj-ln:NaN,hit=has?r.vals.filter(v=>v>ln).length:0;
+    const od=S.odds[r.key],hasO=od!==undefined&&od!=='';
+    const pr=has&&r.vals.length?hit/r.vals.length:NaN,fair=pr>0?1/pr:NaN,val=hasO&&pr>=0?od*pr-1:NaN;
     const bo=(r.proj/r.avg-1)*100;
     h+=`<tr><td>${esc(r.p.name)} <span style="color:var(--mu)">${esc(r.a.ab)}</span></td><td>${esc(r.b.ab)}</td><td>${f1(r.p.min)}</td><td>${f1(r.avg)}</td><td><b>${f1(r.proj)}</b></td>
     <td class="${bo>=0?'pos':'neg'}">${bo>=0?'+':''}${bo.toFixed(0)}%</td><td>${r.extra}</td>
     <td><input type="number" step="0.5" data-k="${r.key}" value="${has?ln:''}"></td>
     <td class="${edge>=0?'pos':'neg'}">${has?(edge>=0?'OVER ':'UNDER ')+Math.abs(edge).toFixed(1):''}</td>
-    <td>${has&&r.vals.length?hit+'/'+r.vals.length:''}</td><td><button class="x" data-x="${r.p.id}" title="Εξαίρεση παίκτη">✕</button></td></tr>`;
+    <td>${has&&r.vals.length?hit+'/'+r.vals.length+' ('+(pr*100).toFixed(0)+'%)':''}</td><td>${has?(pr>0?fair.toFixed(2):'–'):''}</td><td><input type="number" step="0.01" data-o="${r.key}" value="${hasO?od:''}"></td><td class="${val>=0?'pos':'neg'}">${isNaN(val)?'':(val>=0?'+':'')+(val*100).toFixed(0)+'%'}</td><td><button class="x" data-x="${r.p.id}" title="Εξαίρεση παίκτη">✕</button></td></tr>`;
   }
   h+='</table></div>';
   if(!rows.length)h='<p>Δεν βρέθηκαν παίκτες με αυτά τα φίλτρα.</p>';
@@ -202,6 +204,7 @@ function render(){
   if(S.ex.size)h+='<p><button id="reset">Επαναφορά εξαιρεθέντων ('+S.ex.size+')</button></p>';
   out.innerHTML=h;
   out.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{S.lines[i.dataset.k]=i.value;render()});
+  out.querySelectorAll('input[data-o]').forEach(i=>i.onchange=()=>{S.odds[i.dataset.o]=i.value;render()});
   out.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{S.ex.add(b.dataset.x);render()});
   const m=$('more');if(m)m.onclick=()=>{S.all=!S.all;render()};
   const rs=$('reset');if(rs)rs.onclick=()=>{S.ex.clear();render()};
