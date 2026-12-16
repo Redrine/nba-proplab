@@ -354,7 +354,7 @@
           </button>
         </div>
 
-        <!-- SMART SUGGESTION CONTROLS: COUNT (2-15) + MIN MINUTES + SINGLE PLAYER MODE -->
+        <!-- SMART SUGGESTION CONTROLS: COUNT (2-15) + MIN MINUTES + SCOPE SELECTOR -->
         <div class="bg-bgBase/90 border border-amber-500/25 rounded-xl p-2.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <label for="suggestCountSelect" class="text-xs font-bold text-amber-300">Πλήθος πρότασης:</label>
@@ -383,14 +383,21 @@
             </select>
           </div>
 
-          <label class="flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer select-none">
+          <div class="space-y-1">
+            <label for="suggestScopeSelect" class="block text-[11px] font-bold text-slate-300">Επιλογή ομάδων για πρόταση:</label>
+            <select id="suggestScopeSelect" class="w-full bg-bgCard border border-borderSubtle rounded-lg px-2 py-1.5 text-xs font-bold text-white outline-none focus:border-amber-400 cursor-pointer">
+              <option value="AUTO">Αυτόματο (Ματς / Ομάδα)</option>
+              <option value="BOTH_GAME">Και τις 2 ομάδες του ματς</option>
+              <option value="AWAY_GAME">Μόνο φιλοξενούμενο ματς</option>
+              <option value="HOME_GAME">Μόνο γηπεδούχο ματς</option>
+              <option value="CURRENT_TEAM">Μόνο τρέχουσα ομάδα</option>
+            </select>
+          </div>
+
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer select-none pt-0.5">
             <input id="onlySelectedPlayerCheck" type="checkbox" class="rounded border-borderSubtle bg-bgCard text-amber-400 focus:ring-0 cursor-pointer" />
             <span id="onlySelectedPlayerLabel" class="truncate">Μόνο ο επιλεγμένος παίκτης</span>
           </label>
-
-          <p id="suggestScopeHint" class="text-[11px] font-semibold text-blue-300/90 px-0.5">
-            Πηγή πρότασης: Τρέχον ματς / ομάδα
-          </p>
 
           <button id="btnSuggestCombo" class="w-full py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs font-extrabold text-amber-200 transition cursor-pointer">
             ✨ Δημιουργία Πρότασης Combo
@@ -514,6 +521,7 @@
       customLine: 0.5,
       suggestCount: 6,
       minMinutes: 22,
+      suggestScope: 'AUTO',
       onlySelectedPlayer: false,
       comboLegs: [],
       isSyncing: false,
@@ -541,30 +549,50 @@
       return roster.find(p => p.id === state.selectedPlayerId) || roster[0] || null;
     }
 
-    function getSuggestionScopeInfo() {
-      const activePlayer = getActivePlayer();
-      if (state.onlySelectedPlayer && activePlayer) {
-        return {
-          mode: 'PLAYER',
-          label: `Πηγή πρότασης: Παίκτης ${activePlayer.name}`
-        };
+    function syncSuggestScopeSelectUI() {
+      const sel = document.getElementById('suggestScopeSelect');
+      if (!sel) return;
+      const g = getSelectedGame() || getTeamTodayGame(state.selectedTeam);
+      const awayOpt = sel.querySelector('option[value="AWAY_GAME"]');
+      const homeOpt = sel.querySelector('option[value="HOME_GAME"]');
+      const bothOpt = sel.querySelector('option[value="BOTH_GAME"]');
+      const currOpt = sel.querySelector('option[value="CURRENT_TEAM"]');
+
+      if (g) {
+        if (bothOpt) bothOpt.textContent = `Και τις 2 ομάδες (${g.away} & ${g.home})`;
+        if (awayOpt) awayOpt.textContent = `Μόνο ${g.away} (Εκτός)`;
+        if (homeOpt) homeOpt.textContent = `Μόνο ${g.home} (Εντός)`;
+      } else {
+        if (bothOpt) bothOpt.textContent = 'Και τις 2 ομάδες του ματς';
+        if (awayOpt) awayOpt.textContent = 'Μόνο φιλοξενούμενο ματς';
+        if (homeOpt) homeOpt.textContent = 'Μόνο γηπεδούχο ματς';
       }
-      if (state.navMode === 'TODAY') {
-        const g = getSelectedGame();
-        if (g) {
-          return {
-            mode: 'GAME',
-            game: g,
-            label: `Πηγή πρότασης: Ματς ${g.away} @ ${g.home}`
-          };
-        }
+      if (currOpt) currOpt.textContent = `Μόνο ${state.selectedTeam}`;
+      sel.value = state.suggestScope;
+    }
+
+    function resolveSuggestionTeams() {
+      const scope = state.suggestScope;
+      const g = getSelectedGame() || getTeamTodayGame(state.selectedTeam);
+
+      if (scope === 'BOTH_GAME') {
+        return g ? [g.away, g.home] : [state.selectedTeam];
       }
-      const tm = getTeamMeta(state.selectedTeam);
-      return {
-        mode: 'TEAM',
-        team: state.selectedTeam,
-        label: `Πηγή πρότασης: Ομάδα ${tm.abbr} (${tm.name})`
-      };
+      if (scope === 'AWAY_GAME') {
+        return g ? [g.away] : [state.selectedTeam];
+      }
+      if (scope === 'HOME_GAME') {
+        return g ? [g.home] : [state.selectedTeam];
+      }
+      if (scope === 'CURRENT_TEAM') {
+        return [state.selectedTeam];
+      }
+
+      // AUTO
+      if (state.navMode === 'TODAY' && g) {
+        return [g.away, g.home];
+      }
+      return [state.selectedTeam];
     }
 
     function filterLogsByLocation(logs) {
@@ -1483,28 +1511,24 @@
       const targetCount = Math.max(2, Math.min(15, Number(state.suggestCount) || 6));
       const minMins = Number(state.minMinutes) || 22;
       const activePlayer = getActivePlayer();
-      const scope = getSuggestionScopeInfo();
+      const singlePlayerMode = Boolean(state.onlySelectedPlayer && activePlayer);
 
       if (state.onlySelectedPlayer && !activePlayer) {
         showToast('Επίλεξε πρώτα έναν παίκτη.');
         return;
       }
 
-      let candidatePlayers = [];
-      let allowMultiplePropsPerPlayer = false;
+      const teamsToSearch = singlePlayerMode
+        ? [activePlayer.team]
+        : resolveSuggestionTeams();
 
-      if (scope.mode === 'PLAYER') {
+      let candidatePlayers = [];
+      if (singlePlayerMode) {
         candidatePlayers = [activePlayer];
-        allowMultiplePropsPerPlayer = true;
-      } else if (scope.mode === 'GAME') {
-        const g = scope.game;
-        [g.away, g.home].forEach(abbr => {
-          (state.playersByTeam[abbr] || []).forEach(p => candidatePlayers.push(p));
-        });
-        allowMultiplePropsPerPlayer = true;
       } else {
-        candidatePlayers = [...(state.playersByTeam[scope.team] || [])];
-        allowMultiplePropsPerPlayer = true;
+        teamsToSearch.forEach(teamAbbr => {
+          (state.playersByTeam[teamAbbr] || []).forEach(p => candidatePlayers.push(p));
+        });
       }
 
       const evalWindow = Math.max(5, Math.min(30, state.windowSize || 10));
@@ -1529,7 +1553,7 @@
           linesToTest.forEach(line => {
             const hits = vals.filter(v => v > line).length;
             const rate = hits / vals.length;
-            const minRate = scope.mode === 'PLAYER' ? 0.55 : 0.6;
+            const minRate = singlePlayerMode ? 0.55 : 0.6;
             if (rate < minRate) return;
 
             const closeness = 1 - Math.min(0.4, Math.abs(line - winAvg) / Math.max(1, winAvg));
@@ -1561,10 +1585,34 @@
       const picked = [];
       const usedPlayerStatPairs = new Set();
 
+      // Αν επιλέχθηκαν και οι 2 ομάδες ενός ματς, φροντίζουμε να μπαίνουν επιλογές και από τις δύο πλευρές
+      if (!singlePlayerMode && teamsToSearch.length === 2 && targetCount >= 2) {
+        for (const teamAbbr of teamsToSearch) {
+          const bestForTeam = candidates.find(item => {
+            const pairKey = `${item.playerId}__${item.statKey}`;
+            return item.team === teamAbbr && !usedPlayerStatPairs.has(pairKey);
+          });
+          if (bestForTeam && picked.length < targetCount) {
+            usedPlayerStatPairs.add(`${bestForTeam.playerId}__${bestForTeam.statKey}`);
+            picked.push({
+              id: bestForTeam.id,
+              kind: bestForTeam.kind,
+              playerId: bestForTeam.playerId,
+              playerName: bestForTeam.playerName,
+              team: bestForTeam.team,
+              statKey: bestForTeam.statKey,
+              statLabel: bestForTeam.statLabel,
+              side: bestForTeam.side,
+              line: bestForTeam.line
+            });
+          }
+        }
+      }
+
       for (const item of candidates) {
         const pairKey = `${item.playerId}__${item.statKey}`;
         if (usedPlayerStatPairs.has(pairKey)) continue;
-        if (!allowMultiplePropsPerPlayer && picked.some(p => p.playerId === item.playerId)) continue;
+        if (picked.some(p => p.id === item.id)) continue;
 
         usedPlayerStatPairs.add(pairKey);
         picked.push({
@@ -1582,13 +1630,13 @@
       }
 
       if (picked.length < 2) {
-        showToast(`Δεν βρέθηκαν αρκετά σταθερά OVER props για αυτή την επιλογή (${minMins}'+ • L${evalWindow}).`);
+        showToast(`Δεν βρέθηκαν αρκετά σταθερά OVER props (${teamsToSearch.join(' / ')} • ${minMins}'+ • L${evalWindow}).`);
         return;
       }
 
       state.comboLegs = picked;
       renderCombo();
-      showToast(`Προτάθηκαν ${picked.length} OVER props (${scope.label.replace('Πηγή πρότασης: ', '')}).`);
+      showToast(`Προτάθηκαν ${picked.length} OVER props (${teamsToSearch.join(' + ')})`);
     }
 
     function addCurrentPlayerLegToCombo() {
@@ -1657,17 +1705,14 @@
     }
 
     function renderCombo() {
+      syncSuggestScopeSelectUI();
+
       const activePlayer = getActivePlayer();
       const playerLabelEl = document.getElementById('onlySelectedPlayerLabel');
       if (playerLabelEl) {
         playerLabelEl.textContent = activePlayer
           ? `Μόνο ${activePlayer.name} (L${state.windowSize})`
           : 'Μόνο ο επιλεγμένος παίκτης';
-      }
-
-      const hintEl = document.getElementById('suggestScopeHint');
-      if (hintEl) {
-        hintEl.textContent = getSuggestionScopeInfo().label;
       }
 
       const container = document.getElementById('comboLegsContainer');
@@ -1678,7 +1723,7 @@
       if (state.comboLegs.length === 0) {
         container.innerHTML = `
           <div class="bg-bgBase border border-dashed border-borderSubtle rounded-xl p-4 text-center text-xs text-slate-400">
-            Πρόσθεσε <strong>Player Props</strong>, <strong>Νίκη / Χάντικαπ / Πόντους Ομάδας</strong> ή ρύθμισε πλήθος & λεπτά και πάτησε <strong>✨ Δημιουργία Πρότασης Combo</strong>.
+            Πρόσθεσε <strong>Player Props</strong>, <strong>Νίκη / Χάντικαπ / Πόντους Ομάδας</strong> ή ρύθμισε πλήθος, λεπτά & ομάδα και πάτησε <strong>✨ Δημιουργία Πρότασης Combo</strong>.
           </div>
         `;
         document.getElementById('jointHitPct').textContent = '—';
@@ -1849,6 +1894,10 @@
 
       document.getElementById('minMinutesSelect').addEventListener('change', (e) => {
         state.minMinutes = Number(e.target.value) || 22;
+      });
+
+      document.getElementById('suggestScopeSelect').addEventListener('change', (e) => {
+        state.suggestScope = e.target.value;
       });
 
       document.getElementById('onlySelectedPlayerCheck').addEventListener('change', (e) => {
