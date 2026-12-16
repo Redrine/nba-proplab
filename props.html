@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PropLab Matchups — Rebounds & 3PM</title>
+<style>
+:root{--bg:#10151c;--card:#19212c;--bd:#2b3646;--tx:#e9eef5;--mu:#8e9bb0;--ac:#f5a524;--gd:#3ddc97;--bad:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1100px;padding:14px;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--mu);margin:0 0 14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:10px}
+.bar label{display:flex;flex-direction:column;font-size:12px;color:var(--mu);gap:3px}
+select,input,button{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit}
+button{cursor:pointer}
+button.go{background:var(--ac);color:#1a1200;border-color:var(--ac);font-weight:600}
+.tabs{display:flex;gap:6px;margin:6px 0 12px}
+.tabs button.on{background:var(--tx);color:var(--bg);border-color:var(--tx);font-weight:600}
+#st{color:var(--mu);margin:6px 0;min-height:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:14px}
+.g{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px}
+.g b{display:block;margin-bottom:4px}
+.g div{display:flex;justify-content:space-between;color:var(--mu);font-size:13px}
+.g span{color:var(--tx)}
+.wrap{overflow-x:auto;border:1px solid var(--bd);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{padding:8px 9px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{color:var(--mu);font-weight:500;font-size:12px;background:var(--card)}
+th:first-child,td:first-child{text-align:left}
+td input{width:64px;text-align:right;padding:5px 6px}
+.pos{color:var(--gd)}.neg{color:var(--bad)}
+.x{background:none;border:none;color:var(--mu);padding:0 4px}
+.note{color:var(--mu);font-size:12px;margin-top:12px}
+</style>
+</head>
+<body>
+<h1>PropLab Matchups</h1>
+<p class="sub">Ποιες άμυνες δίνουν rebounds και τρίποντα, και ποιοι παίκτες το εκμεταλλεύονται.</p>
+
+<div class="bar">
+  <label>Ημερομηνία (ώρα ΗΠΑ)<input type="date" id="date"></label>
+  <label>Βάθος δεδομένων<select id="depth"><option value="10">Τελευταία 10 ματς (γρήγορο)</option><option value="20" selected>Τελευταία 20 ματς</option><option value="30">Τελευταία 30 ματς (αργό)</option></select></label>
+  <button class="go" id="load">Φόρτωση ματς</button>
+</div>
+<div class="bar">
+  <label>Παράθυρο<select id="win"><option value="W">Σταθμισμένο (L5–L30)</option><option value="5">L5</option><option value="10">L10</option><option value="15">L15</option><option value="20">L20</option><option value="25">L25</option><option value="30">L30</option></select></label>
+  <label>Ελάχ. λεπτά<select id="minf"><option value="20">20+</option><option value="24" selected>24+</option><option value="28">28+</option></select></label>
+  <label>Ταξινόμηση<select id="sort"><option value="proj">Προβολή</option><option value="boost">Matchup boost</option></select></label>
+</div>
+<div class="tabs"><button id="t-reb" class="on">Rebounds</button><button id="t-tpm">3PM</button></div>
+<div id="st">Πάτα «Φόρτωση ματς» για να ξεκινήσεις.</div>
+<div id="cards" class="cards"></div>
+<div id="out"></div>
+<p class="note">Οι προβολές βασίζονται μόνο σε στατιστικά. Δεν λαμβάνουν υπόψη τραυματισμούς. Έλεγξε τη σύνθεση πριν παίξεις και πάτα ✕ δίπλα σε παίκτη που λείπει. Την πρώτη φορά η φόρτωση αργεί, μετά τα ματς αποθηκεύονται στον browser σου και η φόρτωση γίνεται πολύ πιο γρήγορα.</p>
+
+<script>
+const ESPN='https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
+const $=id=>document.getElementById(id);
+const W=[5,10,15,20,25,30],WT={5:.30,10:.25,15:.20,20:.12,25:.07,30:.06};
+const S={games:[],tg:{},lines:{},ex:new Set(),mode:'reb',loaded:false,all:false};
+const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
+const split=v=>{const p=String(v||'0-0').split('-');return[num(p[0]),num(p[1])]};
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f1=v=>isNaN(v)?'–':v.toFixed(1);
+const st=t=>{$('st').textContent=t};
+async function jget(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+const cget=id=>{try{const v=localStorage.getItem('pl2:'+id);return v?JSON.parse(v):null}catch(e){return null}};
+const cset=(id,r)=>{try{localStorage.setItem('pl2:'+id,JSON.stringify(r))}catch(e){}};
+
+$('date').value=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date());
+
+function parseSummary(s,id,date){
+  const rec={id,date,t:{},p:{}};
+  for(const blk of (s.boxscore&&s.boxscore.players)||[]){
+    const tid=blk.team.id,sx=blk.statistics&&blk.statistics[0];
+    if(!sx)continue;
+    const L=sx.labels,ix=n=>L.indexOf(n),tot=sx.totals||[];
+    const [fgm,fga]=split(tot[ix('FG')]),[tpm,tpa]=split(tot[ix('3PT')]);
+    rec.t[tid]={fgm,fga,tpm,tpa,reb:num(tot[ix('REB')]),dreb:num(tot[ix('DREB')])};
+    rec.p[tid]=[];
+    for(const a of sx.athletes||[]){
+      if(!a.stats||!a.stats.length)continue;
+      const m=num(a.stats[ix('MIN')]);if(m<=0)continue;
+      const [pm,pa]=split(a.stats[ix('3PT')]);
+      rec.p[tid].push([a.athlete.id,a.athlete.displayName,m,num(a.stats[ix('REB')]),num(a.stats[ix('DREB')]),pm,pa]);
+    }
+  }
+  return Object.keys(rec.t).length===2?rec:null;
+}
+
+async function load(){
+  const d=$('date').value.replace(/-/g,''),depth=+$('depth').value;
+  $('load').disabled=true;S.loaded=false;
+  try{
+    st('Φόρτωση αγώνων της ημέρας...');
+    const sb=await jget(`${ESPN}/scoreboard?dates=${d}`);
+    const tm=x=>({id:x.team.id,ab:x.team.abbreviation,name:x.team.displayName});
+    S.games=(sb.events||[]).map(e=>{const c=e.competitions[0];
+      return{id:e.id,date:e.date,h:tm(c.competitors.find(x=>x.homeAway==='home')),a:tm(c.competitors.find(x=>x.homeAway==='away'))}});
+    if(!S.games.length){st('Δεν βρέθηκαν αγώνες για αυτή την ημερομηνία.');render();return}
+    const tids=[...new Set(S.games.flatMap(g=>[g.h.id,g.a.id]))],tl={},ids={};
+    st('Φόρτωση προγράμματος ομάδων...');
+    await Promise.all(tids.map(async t=>{
+      try{
+        const s=await jget(`${ESPN}/teams/${t}/schedule`);
+        const ev=(s.events||[]).filter(e=>{const c=e.competitions&&e.competitions[0];return c&&c.status&&c.status.type&&c.status.type.completed})
+          .sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,depth);
+        tl[t]=ev.map(e=>e.id);ev.forEach(e=>ids[e.id]=e.date);
+      }catch(e){tl[t]=[]}
+    }));
+    const need=Object.keys(ids),recs={};let done=0;const q=need.slice();
+    async function worker(){
+      while(q.length){
+        const id=q.shift();let r=cget(id);
+        if(!r){try{r=parseSummary(await jget(`${ESPN}/summary?event=${id}`),id,ids[id]);if(r)cset(id,r)}catch(e){}}
+        if(r)recs[id]=r;done++;st(`Στατιστικά ματς ${done}/${need.length}...`);
+      }
+    }
+    await Promise.all(Array.from({length:6},worker));
+    S.tg={};tids.forEach(t=>S.tg[t]=tl[t].map(i=>recs[i]).filter(Boolean));
+    S.loaded=true;st(`Έτοιμο: ${S.games.length} αγώνες, ${need.length} ματς αναλύθηκαν.`);
+    render();
+  }catch(e){st('Σφάλμα φόρτωσης: '+e.message+'. Δοκίμασε ξανά.')}
+  $('load').disabled=false;
+}
+
+const opp=(r,t)=>r.t[Object.keys(r.t).find(k=>k!==t)];
+const lastK=(t,k)=>(S.tg[t]||[]).slice(0,k);
+function blend(f){
+  const sel=$('win').value,depth=+$('depth').value;
+  if(sel!=='W')return f(+sel);
+  let s=0,w=0;
+  for(const k of W){if(k>depth)continue;const v=f(k);if(isNaN(v))continue;s+=WT[k]*v;w+=WT[k]}
+  return w?s/w:NaN;
+}
+const allowed=(t,key)=>blend(k=>mean(lastK(t,k).map(r=>opp(r,t)[key])));
+const misses=t=>blend(k=>mean(lastK(t,k).map(r=>r.t[t].fga-r.t[t].fgm)));
+
+function players(t){
+  const sel=$('win').value,depth=+$('depth').value;
+  const ks=sel==='W'?W.filter(k=>k<=depth):[+sel],out={};
+  for(const k of ks){
+    const m={};
+    lastK(t,k).forEach(r=>(r.p[t]||[]).forEach(p=>{(m[p[0]]=m[p[0]]||{name:p[1],g:[]}).g.push(p)}));
+    for(const id in m){
+      const g=m[id].g,w=sel==='W'?WT[k]:1;
+      const o=out[id]=out[id]||{id,name:m[id].name,w:0,min:0,reb:0,dreb:0,tpm:0,tpa:0};
+      o.w+=w;o.min+=w*mean(g.map(x=>x[2]));o.reb+=w*mean(g.map(x=>x[3]));
+      o.dreb+=w*mean(g.map(x=>x[4]));o.tpm+=w*mean(g.map(x=>x[5]));o.tpa+=w*mean(g.map(x=>x[6]));
+    }
+  }
+  return Object.values(out).map(o=>{for(const k of['min','reb','dreb','tpm','tpa'])o[k]/=o.w;return o});
+}
+
+function render(){
+  const out=$('out'),cards=$('cards');out.innerHTML='';cards.innerHTML='';
+  if(!S.loaded)return;
+  const tids=[...new Set(S.games.flatMap(g=>[g.h.id,g.a.id]))].filter(t=>S.tg[t]&&S.tg[t].length);
+  const M={};
+  tids.forEach(t=>{const a3=allowed(t,'tpa'),m3=allowed(t,'tpm');M[t]={reb:allowed(t,'reb'),miss:misses(t),a3,m3,p3:m3/a3*100}});
+  const lg=k=>mean(tids.map(t=>M[t][k]));
+  const L={reb:lg('reb'),miss:lg('miss'),m3:lg('m3')};
+  const pct=(v,b)=>{const p=(v/b-1)*100;return`<span class="${p>=0?'pos':'neg'}">${p>=0?'+':''}${p.toFixed(0)}%</span>`};
+  const mode=S.mode,rows=[];
+  for(const g of S.games){
+    const row=(t,n)=>M[t]?`<div>${n}<span>${mode==='reb'?`δίνει ${f1(M[t].reb)} REB ${pct(M[t].reb,L.reb)} · αστοχίες ${f1(M[t].miss)}`:`δίνει ${f1(M[t].m3)} 3PM ${pct(M[t].m3,L.m3)} · ${f1(M[t].a3)} 3PA · ${f1(M[t].p3)}%`}</span></div>`:`<div>${n}<span>χωρίς δεδομένα</span></div>`;
+    cards.insertAdjacentHTML('beforeend',`<div class="g"><b>${esc(g.a.ab)} @ ${esc(g.h.ab)}</b>${row(g.h.id,g.h.ab)}${row(g.a.id,g.a.ab)}</div>`);
+    for(const [a,b] of [[g.h,g.a],[g.a,g.h]]){
+      if(!M[a.id]||!M[b.id])continue;
+      const fR=M[b.id].reb/L.reb,fM=M[b.id].miss/L.miss,f3=M[b.id].m3/L.m3;
+      for(const p of players(a.id)){
+        if(S.ex.has(p.id)||p.min<+$('minf').value)continue;
+        let avg,proj,extra;
+        if(mode==='reb'){if(p.reb<3)continue;avg=p.reb;proj=p.reb*fR;extra=f1(p.dreb)+' → '+f1(p.dreb*fM)}
+        else{if(p.tpa<2.5)continue;avg=p.tpm;proj=p.tpm*f3;extra=f1(p.tpa)+' / '+f1(p.tpm/p.tpa*100)+'%'}
+        const idx=mode==='reb'?3:5,hk=$('win').value==='W'?10:+$('win').value;
+        const vals=lastK(a.id,hk).map(r=>{const x=(r.p[a.id]||[]).find(y=>y[0]===p.id);return x?x[idx]:undefined}).filter(v=>v!==undefined);
+        rows.push({p,a,b,avg,proj,extra,vals,key:mode+p.id});
+      }
+    }
+  }
+  const sortBy=$('sort').value;
+  rows.sort((x,y)=>sortBy==='proj'?y.proj-x.proj:(y.proj-y.avg)-(x.proj-x.avg));
+  const shown=S.all?rows:rows.slice(0,30);
+  const hd=mode==='reb'?'DREB μ.ό. → προβολή':'3PA / 3P%';
+  let h=`<div class="wrap"><table><tr><th>Παίκτης</th><th>Αντίπαλος</th><th>MIN</th><th>Μ.Ο.</th><th>Προβολή</th><th>Matchup</th><th>${hd}</th><th>Γραμμή</th><th>Edge</th><th>Hit</th><th></th></tr>`;
+  for(const r of shown){
+    const ln=S.lines[r.key],has=ln!==undefined&&ln!=='';
+    const edge=has?r.proj-ln:NaN,hit=has?r.vals.filter(v=>v>ln).length:0;
+    const bo=(r.proj/r.avg-1)*100;
+    h+=`<tr><td>${esc(r.p.name)} <span style="color:var(--mu)">${esc(r.a.ab)}</span></td><td>${esc(r.b.ab)}</td><td>${f1(r.p.min)}</td><td>${f1(r.avg)}</td><td><b>${f1(r.proj)}</b></td>
+    <td class="${bo>=0?'pos':'neg'}">${bo>=0?'+':''}${bo.toFixed(0)}%</td><td>${r.extra}</td>
+    <td><input type="number" step="0.5" data-k="${r.key}" value="${has?ln:''}"></td>
+    <td class="${edge>=0?'pos':'neg'}">${has?(edge>=0?'OVER ':'UNDER ')+Math.abs(edge).toFixed(1):''}</td>
+    <td>${has&&r.vals.length?hit+'/'+r.vals.length:''}</td><td><button class="x" data-x="${r.p.id}" title="Εξαίρεση παίκτη">✕</button></td></tr>`;
+  }
+  h+='</table></div>';
+  if(!rows.length)h='<p>Δεν βρέθηκαν παίκτες με αυτά τα φίλτρα.</p>';
+  if(rows.length>30)h+=`<p><button id="more">${S.all?'Λιγότεροι':'Εμφάνιση όλων ('+rows.length+')'}</button></p>`;
+  if(S.ex.size)h+='<p><button id="reset">Επαναφορά εξαιρεθέντων ('+S.ex.size+')</button></p>';
+  out.innerHTML=h;
+  out.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{S.lines[i.dataset.k]=i.value;render()});
+  out.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{S.ex.add(b.dataset.x);render()});
+  const m=$('more');if(m)m.onclick=()=>{S.all=!S.all;render()};
+  const rs=$('reset');if(rs)rs.onclick=()=>{S.ex.clear();render()};
+}
+$('load').onclick=load;
+['win','minf','sort'].forEach(i=>$(i).onchange=render);
+$('t-reb').onclick=()=>{S.mode='reb';$('t-reb').className='on';$('t-tpm').className='';render()};
+$('t-tpm').onclick=()=>{S.mode='tpm';$('t-tpm').className='on';$('t-reb').className='';render()};
+</script>
+</body>
+</html>
