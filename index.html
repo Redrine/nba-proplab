@@ -491,6 +491,8 @@
       { key: 'sb',  label: 'STL+BLK', desc: 'Κλεψ+Τάπ', group: 'combo' },
     ];
 
+    const SUGGEST_ALLOWED_STATS = ['pts', 'reb', 'ast', 'fg3', 'fg2', 'tov'];
+
     const state = {
       playersByTeam: {},
       teamGameLogs: {},
@@ -1418,31 +1420,19 @@
     function getRealisticCandidateLines(avg, statKey) {
       const safeAvg = Number(avg) || 0;
       if (safeAvg <= 0) return [];
-      const coreOverOnly = ['pts', 'reb', 'ast'].includes(statKey);
       const candidates = new Set();
       const baseHalf = Math.floor(safeAvg) + 0.5;
+      // Κατώτατο όριο ~80% του μέσου όρου ώστε να μην πετάει τεχνητά χαμηλά lines
+      const minAllowedLine = Math.max(0.5, safeAvg * 0.80);
+      const rawSteps = [baseHalf - 1.0, baseHalf, baseHalf + 1.0];
 
-      if (coreOverOnly) {
-        // Για PTS, REB, AST κρατάμε κατώτατο όριο ~80% του μέσου όρου και όρια κοντά στο line
-        const minAllowedLine = Math.max(0.5, safeAvg * 0.80);
-        const rawSteps = [baseHalf - 1.0, baseHalf, baseHalf + 1.0];
-        rawSteps.forEach(line => {
-          if (line < minAllowedLine) return;
-          if (Math.abs(line - safeAvg) <= 1.8) {
-            candidates.add(Number(line.toFixed(1)));
-          }
-        });
-      } else {
-        // Για υπόλοιπες κατηγορίες κρατάμε γραμμές ακριβώς κοντά στον μέσο όρο (χωρίς μακρινά βήματα)
-        const rawSteps = [baseHalf - 1.0, baseHalf, baseHalf + 1.0];
-        rawSteps.forEach(line => {
-          if (line < 0.5) return;
-          const diffPct = Math.abs(line - safeAvg) / Math.max(1, safeAvg);
-          if (diffPct <= 0.22 || Math.abs(line - safeAvg) <= 1.2) {
-            candidates.add(Number(line.toFixed(1)));
-          }
-        });
-      }
+      rawSteps.forEach(line => {
+        if (line < minAllowedLine) return;
+        const maxDiff = ['fg3', 'fg2', 'tov'].includes(statKey) ? 1.2 : 1.8;
+        if (Math.abs(line - safeAvg) <= maxDiff) {
+          candidates.add(Number(line.toFixed(1)));
+        }
+      });
 
       return Array.from(candidates);
     }
@@ -1477,6 +1467,7 @@
       }
 
       const evalWindow = Math.max(5, Math.min(30, state.windowSize || 10));
+      const allowedConfigs = STAT_CONFIGS.filter(sc => SUGGEST_ALLOWED_STATS.includes(sc.key));
       const candidates = [];
 
       candidatePlayers.forEach(player => {
@@ -1486,47 +1477,41 @@
         const avgMin = pLogs.reduce((s, g) => s + (g.min ?? 0), 0) / pLogs.length;
         if (avgMin < minMins) return;
 
-        STAT_CONFIGS.forEach(sc => {
+        allowedConfigs.forEach(sc => {
           const vals = pLogs.map(g => g[sc.key] ?? 0);
           const winAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
           if (winAvg < 0.8) return;
 
-          const coreOverOnly = ['pts', 'reb', 'ast'].includes(sc.key);
-          const allowedSides = coreOverOnly ? ['OVER'] : ['OVER', 'UNDER'];
           const linesToTest = getRealisticCandidateLines(winAvg, sc.key);
+          const side = 'OVER';
 
           linesToTest.forEach(line => {
-            allowedSides.forEach(side => {
-              if (coreOverOnly) {
-                if (line > winAvg * 1.12) return;
-              } else {
-                // Στις υπόλοιπες κατηγορίες κρατάμε μόνο όρια πολύ κοντά στον μέσο όρο
-                if (Math.abs(line - winAvg) > Math.max(1.2, winAvg * 0.2)) return;
-              }
+            if (line > winAvg * 1.12) return;
 
-              const hits = vals.filter(v => side === 'OVER' ? v > line : v < line).length;
-              const rate = hits / vals.length;
-              const minRate = singlePlayerMode ? 0.6 : 0.7;
-              if (rate < minRate) return;
+            const hits = vals.filter(v => v > line).length;
+            const rate = hits / vals.length;
+            const minRate = singlePlayerMode ? 0.6 : 0.7;
+            if (rate < minRate) return;
 
-              const closeness = 1 - Math.min(0.3, Math.abs(line - winAvg) / Math.max(1, winAvg));
-              const score = rate * 100 + closeness * 10 + Math.min(6, vals.length * 0.3);
+            const closeness = 1 - Math.min(0.3, Math.abs(line - winAvg) / Math.max(1, winAvg));
+            // Χαμηλότατη προτεραιότητα στα TO ώστε να έρχονται τελευταία όταν υπάρχουν άλλες επιλογές
+            const tovPenalty = sc.key === 'tov' ? -65 : 0;
+            const score = rate * 100 + closeness * 10 + Math.min(6, vals.length * 0.3) + tovPenalty;
 
-              candidates.push({
-                id: `p_${player.id}_${sc.key}_${side}_${line}`,
-                kind: 'player',
-                playerId: player.id,
-                playerName: player.name,
-                team: player.team,
-                statKey: sc.key,
-                statLabel: sc.label,
-                side,
-                line,
-                rate,
-                hits,
-                total: vals.length,
-                score
-              });
+            candidates.push({
+              id: `p_${player.id}_${sc.key}_${side}_${line}`,
+              kind: 'player',
+              playerId: player.id,
+              playerName: player.name,
+              team: player.team,
+              statKey: sc.key,
+              statLabel: sc.label,
+              side,
+              line,
+              rate,
+              hits,
+              total: vals.length,
+              score
             });
           });
         });
@@ -1562,16 +1547,16 @@
 
       if (picked.length < 2) {
         showToast(singlePlayerMode
-          ? `Δεν βρέθηκαν αρκετά σταθερά props για ${activePlayer.name} (${minMins}'+ • L${evalWindow}).`
-          : `Δεν βρέθηκαν αρκετά props (${minMins}'+ • L${evalWindow}). Δοκίμασε χαμηλότερα λεπτά.`);
+          ? `Δεν βρέθηκαν αρκετά σταθερά OVER props για ${activePlayer.name} (${minMins}'+ • L${evalWindow}).`
+          : `Δεν βρέθηκαν αρκετά OVER props (${minMins}'+ • L${evalWindow}). Δοκίμασε χαμηλότερα λεπτά.`);
         return;
       }
 
       state.comboLegs = picked;
       renderCombo();
       showToast(singlePlayerMode
-        ? `Προτάθηκαν ${picked.length} props για ${activePlayer.name} (${minMins}'+ • L${evalWindow}).`
-        : `Προτάθηκαν ${picked.length} επιλογές (${minMins}'+ • L${evalWindow}).`);
+        ? `Προτάθηκαν ${picked.length} OVER props για ${activePlayer.name} (${minMins}'+ • L${evalWindow}).`
+        : `Προτάθηκαν ${picked.length} OVER επιλογές (${minMins}'+ • L${evalWindow}).`);
     }
 
     function addCurrentPlayerLegToCombo() {
