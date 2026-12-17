@@ -300,8 +300,8 @@
         </div>
 
         <!-- BAR CHART -->
-        <div class="relative bg-bgBase border border-borderSubtle rounded-xl p-4 pt-7">
-          <div id="chartContainer" class="relative h-56 flex items-end justify-between gap-1 sm:gap-1.5 pt-4 select-none"></div>
+        <div class="relative bg-bgBase border border-borderSubtle rounded-xl p-3 sm:p-4 pt-8 overflow-x-auto">
+          <div id="chartContainer" class="relative min-w-[540px] h-64 flex items-end justify-between gap-1.5 sm:gap-2 pt-5 select-none"></div>
         </div>
       </div>
 
@@ -445,7 +445,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v6';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v7';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -1416,11 +1416,12 @@
       document.getElementById('logsCountLabel').textContent = `${sliceLogs.length} ματς (${getLocationLabel()} • L${state.windowSize})`;
 
       const chronoLogs = [...sliceLogs].reverse();
-      const maxVal = Math.max(...values, state.customLine * 1.25, 3);
-      const linePct = Math.min(94, Math.max(6, (state.customLine / maxVal) * 100));
+      // Ενιαία κλίμακα: έτσι η μπάρα (π.χ. 9) παραμένει πάντα κάτω από το όριο (π.χ. 9.5) στο ύψος της
+      const maxVal = Math.max(...values, state.customLine, 3) * 1.15;
+      const linePct = Math.min(92, Math.max(8, (state.customLine / maxVal) * 100));
 
       const lineEl = document.createElement('div');
-      lineEl.className = 'absolute left-0 right-0 border-t-2 border-dashed border-amber-400/90 z-10 pointer-events-none flex justify-end';
+      lineEl.className = 'absolute left-0 right-0 border-t-2 border-dashed border-amber-400/95 z-10 pointer-events-none flex justify-end';
       lineEl.style.bottom = `${linePct}%`;
       lineEl.innerHTML = `<span class="-mt-5 px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-mono text-[10px] font-extrabold shadow">ΟΡΙΟ ${state.customLine.toFixed(1)}</span>`;
       chartContainer.appendChild(lineEl);
@@ -1428,14 +1429,14 @@
       chronoLogs.forEach(log => {
         const val = log[state.selectedStat] ?? 0;
         const isHit = state.propSide === 'OVER' ? val > state.customLine : val < state.customLine;
-        const heightPct = Math.max(8, (val / maxVal) * 100);
+        const heightPct = val <= 0 ? 3 : Math.max(6, (val / maxVal) * 100);
         const col = document.createElement('div');
-        col.className = 'flex-1 h-full flex flex-col justify-end items-center min-w-[12px]';
+        col.className = 'flex-1 h-full flex flex-col justify-end items-center min-w-[26px]';
         col.innerHTML = `
-          <span class="font-mono text-[9px] sm:text-[10px] font-extrabold mb-1 ${isHit ? 'text-emerald-400' : 'text-rose-400'}">${val}</span>
-          <div class="w-full max-w-[26px] rounded-t-lg ${isHit ? 'bg-gradient-to-t from-emerald-600/80 to-emerald-400' : 'bg-gradient-to-t from-rose-600/75 to-rose-400/90'}" style="height: ${heightPct}%"></div>
-          <span class="block font-mono text-[8px] font-bold text-slate-300 mt-1 truncate max-w-full">${log.isHome ? 'vs' : '@'} ${log.opp}</span>
-          <span class="block font-mono text-[7px] text-slate-500">${log.date}</span>
+          <span class="font-mono text-[11px] font-extrabold mb-1 ${isHit ? 'text-emerald-400' : 'text-rose-400'}">${val}</span>
+          <div class="w-full max-w-[28px] rounded-t-lg ${isHit ? 'bg-gradient-to-t from-emerald-600/85 to-emerald-400' : 'bg-gradient-to-t from-rose-600/80 to-rose-400'}" style="height: ${heightPct}%"></div>
+          <span class="block font-mono text-[10px] font-extrabold text-slate-100 mt-1.5 leading-tight whitespace-nowrap">${log.isHome ? 'vs' : '@'} ${log.opp}</span>
+          <span class="block font-mono text-[10px] font-medium text-slate-400 leading-tight whitespace-nowrap">${log.date}</span>
         `;
         chartContainer.appendChild(col);
       });
