@@ -88,7 +88,7 @@
       <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-2.5 shadow-xl">
         <div class="grid grid-cols-2 gap-1.5 p-1 bg-bgBase rounded-xl border border-borderSubtle">
           <button id="modeTodayBtn" class="tab-active py-2 px-2.5 rounded-lg border border-transparent text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer">
-            <span>🏀 Ματς / Σκορ</span>
+            <span>🏀 Σημερινά Ματς</span>
             <span id="todayGamesCount" class="px-1.5 py-0.5 text-[11px] rounded-md bg-slate-800 text-slate-200 font-mono font-bold">0</span>
           </button>
           <button id="modeAllTeamsBtn" class="py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
@@ -125,7 +125,7 @@
       <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-3 shadow-xl flex-1 flex flex-col">
         <div class="flex items-center justify-between mb-2.5 gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <div id="rosterTeamLogoBox" class="w-7 h-7 rounded-lg bg-bgBase border border-borderSubtle flex items-center justify-center shrink-0 overflow-hidden"></div>
+            <div id="rosterTeamLogoBox" class="w-8 h-8 rounded-lg bg-bgBase border border-borderSubtle flex items-center justify-center shrink-0 overflow-hidden"></div>
             <div class="min-w-0">
               <h2 id="rosterTitle" class="text-xs font-extrabold uppercase tracking-wider text-white truncate">Παίκτες Ομάδας</h2>
               <p id="rosterSubtitle" class="text-xs font-medium text-slate-400 truncate mt-0.5">Επίλεξε παίκτη για L5–L30</p>
@@ -149,7 +149,7 @@
               <div class="flex flex-wrap items-center gap-2">
                 <h2 id="playerName" class="text-xl font-extrabold text-white tracking-tight">Επιλογή Παίκτη</h2>
                 <span id="playerTeamBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-bold rounded-md bg-bgCard border border-borderSubtle text-slate-200">
-                  <span id="playerTeamLogoSlot" class="w-4 h-4 inline-flex items-center justify-center"></span>
+                  <span id="playerTeamLogoSlot" class="w-5 h-5 inline-flex items-center justify-center"></span>
                   <span id="playerPosBadge">—</span>
                 </span>
                 <span id="playerStatusBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
@@ -185,7 +185,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-mono text-xs font-extrabold">
-                <span id="activeTeamLogoSlot" class="w-4 h-4 inline-flex items-center justify-center"></span>
+                <span id="activeTeamLogoSlot" class="w-5 h-5 inline-flex items-center justify-center"></span>
                 <span id="activeTeamAbbrLabel">DEN</span>
               </span>
               <span class="text-xs font-extrabold text-white">Νίκη, Χάντικαπ & Πόντοι Ομάδας / Αγώνα</span>
@@ -454,7 +454,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v14';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v15';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -488,6 +488,15 @@
       { abbr: 'NOP', name: 'New Orleans Pelicans', div: 'Southwest' },
       { abbr: 'SAS', name: 'San Antonio Spurs', div: 'Southwest' },
     ];
+
+    const ESPN_LOGO_SLUGS = {
+      NOP: ['no', 'nop'],
+      UTA: ['utah', 'uta'],
+      GSW: ['gs', 'gsw'],
+      NYK: ['ny', 'nyk'],
+      SAS: ['sa', 'sas'],
+      WAS: ['wsh', 'was'],
+    };
 
     const STAT_CONFIGS = [
       { key: 'pts', label: 'PTS', desc: 'Πόντοι', group: 'basic' },
@@ -534,23 +543,43 @@
       return ({ GS: 'GSW', NO: 'NOP', NY: 'NYK', SA: 'SAS', UTAH: 'UTA', WSH: 'WAS' }[a] || a);
     }
 
-    function getTeamLogoUrl(abbr) {
+    function getTeamLogoCandidates(abbr) {
       const clean = normTeamAbbr(String(abbr || '').toUpperCase());
-      return `https://a.espncdn.com/i/teamlogos/nba/500/${clean.toLowerCase()}.png`;
+      const custom = ESPN_LOGO_SLUGS[clean] || [clean.toLowerCase()];
+      const urls = custom.map(slug => `https://a.espncdn.com/i/teamlogos/nba/500/${slug}.png`);
+      const fallbackUrl = `https://a.espncdn.com/i/teamlogos/nba/500/${clean.toLowerCase()}.png`;
+      if (!urls.includes(fallbackUrl)) urls.push(fallbackUrl);
+      return urls;
     }
 
     function teamLogoHtml(abbr, sizeClass = 'w-5 h-5', extraClass = '') {
       const clean = normTeamAbbr(String(abbr || '').toUpperCase());
-      const url = getTeamLogoUrl(clean);
+      const urls = getTeamLogoCandidates(clean);
+      const encoded = encodeURIComponent(JSON.stringify(urls));
       return `
         <span class="inline-flex items-center justify-center shrink-0 ${sizeClass} ${extraClass}">
-          <img src="${url}" alt="${clean}" loading="lazy"
+          <img src="${urls[0]}" alt="${clean}" loading="lazy"
+               data-logo-urls="${encoded}" data-logo-idx="0"
                class="w-full h-full object-contain"
-               onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+               onerror="handleTeamLogoError(this)" />
           <span class="hidden font-mono text-[9px] font-extrabold text-slate-200">${clean}</span>
         </span>
       `;
     }
+
+    window.handleTeamLogoError = function(img) {
+      try {
+        const urls = JSON.parse(decodeURIComponent(img.dataset.logoUrls || '[]'));
+        const nextIdx = (Number(img.dataset.logoIdx) || 0) + 1;
+        if (nextIdx < urls.length) {
+          img.dataset.logoIdx = String(nextIdx);
+          img.src = urls[nextIdx];
+          return;
+        }
+      } catch (e) {}
+      img.style.display = 'none';
+      if (img.nextElementSibling) img.nextElementSibling.style.display = 'inline';
+    };
 
     function getTeamMeta(abbr) {
       return ALL_30_TEAMS.find(t => t.abbr === abbr) || ALL_30_TEAMS[0];
@@ -1161,12 +1190,12 @@
           btn.innerHTML = `
             <div class="flex items-center gap-1.5 min-w-0">
               <span class="inline-flex items-center gap-1.5 font-mono text-xs font-extrabold px-2 py-1 rounded-md bg-bgCard border border-borderSubtle text-white">
-                ${teamLogoHtml(g.away, 'w-4 h-4')}
+                ${teamLogoHtml(g.away, 'w-5 h-5')}
                 <span>${g.away}</span>
               </span>
               <span class="text-xs font-bold text-slate-400">@</span>
               <span class="inline-flex items-center gap-1.5 font-mono text-xs font-extrabold px-2 py-1 rounded-md bg-bgCard border border-borderSubtle text-white">
-                ${teamLogoHtml(g.home, 'w-4 h-4')}
+                ${teamLogoHtml(g.home, 'w-5 h-5')}
                 <span>${g.home}</span>
               </span>
             </div>
@@ -1206,8 +1235,8 @@
           }`;
           btn.innerHTML = `
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="inline-flex items-center justify-center w-7 h-7 rounded-md bg-bgCard border border-borderSubtle shrink-0">
-                ${teamLogoHtml(team.abbr, 'w-5 h-5')}
+              <span class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-bgCard border border-borderSubtle shrink-0">
+                ${teamLogoHtml(team.abbr, 'w-6 h-6')}
               </span>
               <span class="text-xs font-bold truncate">${team.name}</span>
             </div>
@@ -1228,7 +1257,7 @@
       const switchBox = document.getElementById('matchupTeamSwitch');
       const container = document.getElementById('playersListContainer');
 
-      rosterLogoBox.innerHTML = teamLogoHtml(state.selectedTeam, 'w-5 h-5');
+      rosterLogoBox.innerHTML = teamLogoHtml(state.selectedTeam, 'w-6 h-6');
 
       const fullRoster = state.playersByTeam[state.selectedTeam] || [];
       const teamGamesCount = filterLogsByLocation(state.teamGameLogs[state.selectedTeam] || []).length;
@@ -1245,7 +1274,7 @@
           b.className = `inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-xs font-extrabold cursor-pointer ${
             state.selectedTeam === abbr ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
           }`;
-          b.innerHTML = `${teamLogoHtml(abbr, 'w-3.5 h-3.5')}<span>${abbr}</span>`;
+          b.innerHTML = `${teamLogoHtml(abbr, 'w-4 h-4')}<span>${abbr}</span>`;
           b.onclick = () => selectTeam(abbr);
           switchBox.appendChild(b);
         });
@@ -1376,7 +1405,7 @@
       renderStatTabs();
 
       document.getElementById('activeTeamAbbrLabel').textContent = state.selectedTeam;
-      document.getElementById('activeTeamLogoSlot').innerHTML = teamLogoHtml(state.selectedTeam, 'w-4 h-4');
+      document.getElementById('activeTeamLogoSlot').innerHTML = teamLogoHtml(state.selectedTeam, 'w-5 h-5');
 
       document.querySelectorAll('.loc-btn').forEach(btn => {
         btn.className = btn.dataset.loc === state.locationFilter
@@ -1411,7 +1440,7 @@
       if (!player || filteredPlayerLogs.length === 0) {
         document.getElementById('playerAvatar').textContent = '—';
         document.getElementById('playerName').textContent = player ? player.name : 'Δεν υπάρχουν δεδομένα';
-        document.getElementById('playerTeamLogoSlot').innerHTML = teamLogoHtml(state.selectedTeam, 'w-4 h-4');
+        document.getElementById('playerTeamLogoSlot').innerHTML = teamLogoHtml(state.selectedTeam, 'w-5 h-5');
         document.getElementById('playerPosBadge').textContent = `${player?.pos || '—'} • ${state.selectedTeam}`;
         document.getElementById('playerMetaLine').textContent = player && player.logs?.length
           ? `Δεν υπάρχουν ματς για το φίλτρο «${getLocationLabel()}».`
@@ -1433,7 +1462,7 @@
       const avgMin = player.averages?.min ?? 0;
       document.getElementById('playerAvatar').textContent = player.name.split(' ').map(w => w[0]).slice(0, 2).join('');
       document.getElementById('playerName').textContent = player.name;
-      document.getElementById('playerTeamLogoSlot').innerHTML = teamLogoHtml(player.team, 'w-4 h-4');
+      document.getElementById('playerTeamLogoSlot').innerHTML = teamLogoHtml(player.team, 'w-5 h-5');
       document.getElementById('playerPosBadge').textContent = `${player.pos} • ${player.team}`;
       document.getElementById('playerMetaLine').innerHTML =
         `Μ.Ο. <span class="text-amber-300 font-mono font-bold">${avgMin.toFixed(1)}' MIN</span> • Τελευταίο real ματς: <span class="text-slate-200 font-semibold">${lastLog.date} ${lastLog.isHome ? 'vs' : '@'} ${lastLog.opp} (${lastLog.result})</span> • Φίλτρο: <span class="text-blue-300 font-semibold">${getLocationLabel()} (${filteredPlayerLogs.length}G)</span>`;
@@ -1470,15 +1499,13 @@
       const maxVal = Math.max(...values, state.customLine, 3) * 1.12;
       const linePct = (state.customLine / maxVal) * 100;
 
-      // Σταθερό στενό πλάτος μπάρας (fixed) ανεξαρτήτως L5-L30, κεντραρισμένο όταν χωράει
-      const BAR_COL_PX = 26;
-      const GAP_PX = 2;
-      const trackWidthPx = Math.max(240, chronoLogs.length * BAR_COL_PX + Math.max(0, chronoLogs.length - 1) * GAP_PX);
+      const BAR_COL_PX = 30;
+      const GAP_PX = 3;
+      const trackWidthPx = Math.max(260, chronoLogs.length * BAR_COL_PX + Math.max(0, chronoLogs.length - 1) * GAP_PX);
 
       const wrapper = document.createElement('div');
       wrapper.className = 'flex items-stretch gap-2 min-w-full';
 
-      // Αριστερή στήλη ορίου (εκτός μπαρών)
       const yAxis = document.createElement('div');
       yAxis.className = 'w-14 shrink-0 relative h-52 select-none';
       const yBadge = document.createElement('div');
@@ -1488,7 +1515,6 @@
       yAxis.appendChild(yBadge);
       wrapper.appendChild(yAxis);
 
-      // Δεξιά στήλη: κεντραρισμένο track σταθερού πλάτους μπάρας
       const rightScroll = document.createElement('div');
       rightScroll.className = 'flex-1 min-w-0 flex justify-center';
 
@@ -1532,10 +1558,10 @@
         lbl.className = 'flex flex-col items-center text-center shrink-0';
         lbl.style.width = `${BAR_COL_PX}px`;
         lbl.innerHTML = `
-          <span title="${log.isHome ? 'vs' : '@'} ${log.opp}" class="inline-flex items-center justify-center w-5 h-5 rounded bg-bgCard border border-borderSubtle/70">
-            ${teamLogoHtml(log.opp, 'w-3.5 h-3.5')}
+          <span title="${log.isHome ? 'vs' : '@'} ${log.opp}" class="inline-flex items-center justify-center w-6 h-6">
+            ${teamLogoHtml(log.opp, 'w-6 h-6')}
           </span>
-          <span class="block font-mono text-[8px] font-medium text-slate-400 leading-tight whitespace-nowrap mt-0.5">${log.date}</span>
+          <span class="block font-mono text-[9px] font-medium text-slate-400 leading-tight whitespace-nowrap mt-0.5">${log.date}</span>
         `;
         labelsRow.appendChild(lbl);
       });
@@ -1558,7 +1584,7 @@
         tr.innerHTML = `
           <td class="py-1.5 px-1.5 text-slate-300">${log.date} ${idx === 0 ? '<span class="px-1 text-[9px] rounded bg-blue-500/20 text-blue-300">G1</span>' : ''}</td>
           <td class="py-1.5 px-1.5 text-slate-200 font-bold">
-            <span class="inline-flex items-center gap-1">${log.isHome ? 'vs' : '@'} ${teamLogoHtml(log.opp, 'w-3.5 h-3.5')} ${log.opp}</span>
+            <span class="inline-flex items-center gap-1">${log.isHome ? 'vs' : '@'} ${teamLogoHtml(log.opp, 'w-4 h-4')} ${log.opp}</span>
           </td>
           <td class="py-1.5 px-1.5 text-center text-slate-400">${log.min}'</td>
           <td class="py-1.5 px-1.5 text-center ${hl('pts')}">${log.pts}</td>
@@ -1842,7 +1868,7 @@
         card.innerHTML = `
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-7 h-7 rounded-lg bg-bgCard border border-borderSubtle flex items-center justify-center shrink-0">
-              ${teamLogoHtml(leg.team, 'w-4 h-4')}
+              ${teamLogoHtml(leg.team, 'w-5 h-5')}
             </span>
             <div class="min-w-0">
               <div class="text-xs font-extrabold text-white truncate">${labelText}</div>
