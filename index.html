@@ -445,7 +445,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v9';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v10';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -1229,6 +1229,7 @@
       filtered.forEach(p => {
         const selected = p.id === state.selectedPlayerId;
         const val = p.averages?.[state.selectedStat] ?? 0;
+        const avgMin = p.averages?.min ?? 0;
         const pLogsCount = filterLogsByLocation(p.logs || []).length;
 
         const btn = document.createElement('button');
@@ -1240,7 +1241,7 @@
             <span class="w-8 h-8 rounded-lg bg-bgCard border border-borderSubtle flex items-center justify-center font-mono text-xs font-extrabold text-blue-300 shrink-0">${p.pos}</span>
             <div class="truncate">
               <div class="text-[13px] font-extrabold text-white truncate">${p.name}</div>
-              <div class="text-[11px] text-slate-300 font-mono font-semibold mt-0.5">${p.averages.pts}P • ${p.averages.reb}R • ${p.averages.ast}A <span class="text-slate-400 font-normal">(${pLogsCount}G)</span></div>
+              <div class="text-[11px] text-slate-300 font-mono font-semibold mt-0.5"><span class="text-amber-300 font-bold">${avgMin.toFixed(1)}' MIN</span> • ${p.averages.pts}P • ${p.averages.reb}R • ${p.averages.ast}A <span class="text-slate-400 font-normal">(${pLogsCount}G)</span></div>
             </div>
           </div>
           <div class="text-right shrink-0 ml-2">
@@ -1382,11 +1383,12 @@
       }
 
       const lastLog = filteredPlayerLogs[0];
+      const avgMin = player.averages?.min ?? 0;
       document.getElementById('playerAvatar').textContent = player.name.split(' ').map(w => w[0]).slice(0, 2).join('');
       document.getElementById('playerName').textContent = player.name;
       document.getElementById('playerPosBadge').textContent = `${player.pos} • ${player.team}`;
       document.getElementById('playerMetaLine').innerHTML =
-        `Τελευταίο real ματς: <span class="text-slate-200 font-semibold">${lastLog.date} ${lastLog.isHome ? 'vs' : '@'} ${lastLog.opp} (${lastLog.result})</span> • Φίλτρο: <span class="text-blue-300 font-semibold">${getLocationLabel()} (${filteredPlayerLogs.length}G)</span>`;
+        `Μ.Ο. <span class="text-amber-300 font-mono font-bold">${avgMin.toFixed(1)}' MIN</span> • Τελευταίο real ματς: <span class="text-slate-200 font-semibold">${lastLog.date} ${lastLog.isHome ? 'vs' : '@'} ${lastLog.opp} (${lastLog.result})</span> • Φίλτρο: <span class="text-blue-300 font-semibold">${getLocationLabel()} (${filteredPlayerLogs.length}G)</span>`;
 
       const sliceLogs = filteredPlayerLogs.slice(0, state.windowSize);
       const values = sliceLogs.map(l => l[state.selectedStat] ?? 0);
