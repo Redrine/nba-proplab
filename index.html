@@ -18,11 +18,11 @@
             mono: ['JetBrains Mono', 'monospace'],
           },
           colors: {
-            bgBase: '#090d16',
-            bgPanel: '#0f1623',
-            bgCard: '#151e30',
-            bgHover: '#1c273e',
-            borderSubtle: '#1f2b42',
+            bgBase: '#05080f',
+            bgPanel: '#0b101b',
+            bgCard: '#111827',
+            bgHover: '#172236',
+            borderSubtle: '#1d293d',
           }
         }
       }
@@ -30,12 +30,12 @@
   </script>
   <style>
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #090d16; }
-    ::-webkit-scrollbar-thumb { background: #1f2b42; border-radius: 9999px; }
+    ::-webkit-scrollbar-track { background: #05080f; }
+    ::-webkit-scrollbar-thumb { background: #1d293d; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #334669; }
     .tab-active {
-      background: linear-gradient(135deg, rgba(59,130,246,0.22), rgba(16,185,129,0.14));
-      border-color: rgba(59,130,246,0.55);
+      background: linear-gradient(135deg, rgba(59,130,246,0.24), rgba(16,185,129,0.16));
+      border-color: rgba(59,130,246,0.6);
       color: #ffffff;
     }
   </style>
@@ -74,7 +74,7 @@
 
         <button id="btnMobileCombo" class="xl:hidden relative px-3 py-2 rounded-xl bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-bold text-emerald-400 flex items-center gap-1.5 cursor-pointer">
           <span>Combo</span>
-          <span id="mobileComboBadge" class="px-1.5 py-0.5 rounded-full bg-black/30 text-[11px]">0</span>
+          <span id="mobileComboBadge" class="px-1.5 py-0.5 rounded-full bg-black/40 text-[11px]">0</span>
         </button>
       </div>
     </div>
@@ -89,7 +89,7 @@
         <div class="grid grid-cols-2 gap-1.5 p-1 bg-bgBase rounded-xl border border-borderSubtle">
           <button id="modeTodayBtn" class="tab-active py-2 px-2.5 rounded-lg border border-transparent text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer">
             <span>🏀 Σημερινά Ματς</span>
-            <span id="todayGamesCount" class="px-1.5 py-0.5 text-[11px] rounded-md bg-slate-800 text-slate-200 font-mono font-bold">0</span>
+            <span id="todayGamesCount" class="px-1.5 py-0.5 text-[11px] rounded-md bg-bgCard text-slate-200 font-mono font-bold">0</span>
           </button>
           <button id="modeAllTeamsBtn" class="py-2 px-2.5 rounded-lg border border-transparent text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
             <span>📋 Όλες (30)</span>
@@ -124,14 +124,14 @@
 
       <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-3 shadow-xl flex-1 flex flex-col">
         <div class="flex items-center justify-between mb-2.5 gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <div id="rosterTeamLogoBox" class="w-8 h-8 rounded-lg bg-bgBase border border-borderSubtle flex items-center justify-center shrink-0 overflow-hidden"></div>
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="rosterTeamLogoBox" class="w-8 h-8 flex items-center justify-center shrink-0"></div>
             <div class="min-w-0">
               <h2 id="rosterTitle" class="text-xs font-extrabold uppercase tracking-wider text-white truncate">Παίκτες Ομάδας</h2>
               <p id="rosterSubtitle" class="text-xs font-medium text-slate-400 truncate mt-0.5">Επίλεξε παίκτη για L5–L30</p>
             </div>
           </div>
-          <div id="matchupTeamSwitch" class="hidden flex items-center gap-1 bg-bgBase p-1 rounded-lg border border-borderSubtle shrink-0"></div>
+          <div id="matchupTeamSwitch" class="hidden flex items-center gap-1.5 bg-bgBase px-2 py-1 rounded-lg border border-borderSubtle shrink-0"></div>
         </div>
         <div id="playersListContainer" class="space-y-2 max-h-[440px] overflow-y-auto pr-1"></div>
       </div>
@@ -142,17 +142,17 @@
       <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-4 shadow-xl">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="flex items-center gap-3.5">
-            <div id="playerAvatar" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/30 to-emerald-600/25 border border-blue-500/40 flex items-center justify-center text-lg font-extrabold text-blue-300 shrink-0">
+            <div id="playerAvatar" class="w-14 h-14 rounded-2xl bg-bgBase border border-borderSubtle flex items-center justify-center text-lg font-extrabold text-blue-300 shrink-0">
               —
             </div>
             <div>
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2.5">
                 <h2 id="playerName" class="text-xl font-extrabold text-white tracking-tight">Επιλογή Παίκτη</h2>
-                <span id="playerTeamBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-bold rounded-md bg-bgCard border border-borderSubtle text-slate-200">
+                <span id="playerTeamBadge" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200">
                   <span id="playerTeamLogoSlot" class="w-5 h-5 inline-flex items-center justify-center"></span>
                   <span id="playerPosBadge">—</span>
                 </span>
-                <span id="playerStatusBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                <span id="playerStatusBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-bgBase text-slate-300 border border-borderSubtle">
                   REAL DATA
                 </span>
               </div>
@@ -181,16 +181,16 @@
         </div>
 
         <!-- EASY TEAM WIN / SPREAD / TEAM & GAME TOTALS PANEL RIGHT BELOW PROPS -->
-        <div class="mt-4 pt-4 border-t border-borderSubtle/80 bg-bgBase/90 border border-borderSubtle rounded-2xl p-3.5 space-y-3">
+        <div class="mt-4 pt-4 border-t border-borderSubtle/80 bg-bgBase border border-borderSubtle rounded-2xl p-3.5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-mono text-xs font-extrabold">
+              <span class="inline-flex items-center gap-1.5 text-indigo-300 font-mono text-xs font-extrabold">
                 <span id="activeTeamLogoSlot" class="w-5 h-5 inline-flex items-center justify-center"></span>
                 <span id="activeTeamAbbrLabel">DEN</span>
               </span>
               <span class="text-xs font-extrabold text-white">Νίκη, Χάντικαπ & Πόντοι Ομάδας / Αγώνα</span>
             </div>
-            <span id="teamHitPreviewBadge" class="font-mono text-xs font-extrabold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+            <span id="teamHitPreviewBadge" class="font-mono text-xs font-extrabold text-emerald-400 bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-0.5 rounded-full">
               —
             </span>
           </div>
@@ -198,7 +198,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Αγορά</label>
-              <select id="barTeamMarketSelect" class="w-full bg-bgCard border border-borderSubtle rounded-xl px-2.5 py-2 text-xs font-bold text-white outline-none focus:border-blue-500 cursor-pointer">
+              <select id="barTeamMarketSelect" class="w-full bg-bgPanel border border-borderSubtle rounded-xl px-2.5 py-2 text-xs font-bold text-white outline-none focus:border-blue-500 cursor-pointer">
                 <option value="win">Νίκη Ομάδας (ML)</option>
                 <option value="spread">Χάντικαπ Ομάδας</option>
                 <option value="team_pts">Πόντοι Ομάδας O/U</option>
@@ -208,7 +208,7 @@
 
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Επιλογή</label>
-              <select id="barTeamSideSelect" class="w-full bg-bgCard border border-borderSubtle rounded-xl px-2.5 py-2 text-xs font-bold text-white outline-none focus:border-blue-500 cursor-pointer">
+              <select id="barTeamSideSelect" class="w-full bg-bgPanel border border-borderSubtle rounded-xl px-2.5 py-2 text-xs font-bold text-white outline-none focus:border-blue-500 cursor-pointer">
                 <option value="OVER">ΝΙΚΗ / ΚΑΛΥΨΗ / OVER</option>
                 <option value="UNDER">ΗΤΤΑ / ΚΟΝΤΡΑ / UNDER</option>
               </select>
@@ -216,7 +216,7 @@
 
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Όριο / Χάντικαπ</label>
-              <div class="flex items-center gap-1 bg-bgCard border border-borderSubtle rounded-xl px-1.5 py-1">
+              <div class="flex items-center gap-1 bg-bgPanel border border-borderSubtle rounded-xl px-1.5 py-1">
                 <button id="btnTeamLineMinus" class="w-7 h-7 rounded-lg bg-bgBase hover:bg-bgHover text-slate-200 font-bold text-xs cursor-pointer">-</button>
                 <input id="barTeamLineInput" type="number" step="0.5" value="0" class="w-full bg-transparent text-center font-mono text-xs font-extrabold text-amber-400 outline-none" />
                 <button id="btnTeamLinePlus" class="w-7 h-7 rounded-lg bg-bgBase hover:bg-bgHover text-slate-200 font-bold text-xs cursor-pointer">+</button>
@@ -232,13 +232,13 @@
 
           <div id="teamQuickPresets" class="flex flex-wrap items-center gap-1.5 pt-0.5">
             <span class="text-[10px] text-slate-400 font-semibold mr-1">Γρήγορα όρια:</span>
-            <button data-preset="0" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">WIN (0)</button>
-            <button data-preset="-6.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">-6.5</button>
-            <button data-preset="-2.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">-2.5</button>
-            <button data-preset="+2.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">+2.5</button>
-            <button data-preset="+6.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">+6.5</button>
-            <button data-preset="112.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-amber-300 cursor-pointer">112.5</button>
-            <button data-preset="225.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-cyan-300 cursor-pointer">225.5</button>
+            <button data-preset="0" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgPanel hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">WIN (0)</button>
+            <button data-preset="-6.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgPanel hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">-6.5</button>
+            <button data-preset="-2.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgPanel hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">-2.5</button>
+            <button data-preset="+2.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgPanel hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">+2.5</button>
+            <button data-preset="+6.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgPanel hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-slate-200 cursor-pointer">+6.5</button>
+            <button data-preset="112.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgPanel hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-amber-300 cursor-pointer">112.5</button>
+            <button data-preset="225.5" class="team-preset-btn px-2 py-0.5 rounded-lg bg-bgPanel hover:bg-bgHover border border-borderSubtle font-mono text-[11px] font-bold text-cyan-300 cursor-pointer">225.5</button>
           </div>
         </div>
       </div>
@@ -262,12 +262,12 @@
             </div>
 
             <div class="flex items-center gap-1 bg-bgBase px-2 py-1 rounded-xl border border-borderSubtle">
-              <button id="btnLineMinus" class="w-7 h-7 rounded-lg bg-bgCard hover:bg-bgHover text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer">-</button>
+              <button id="btnLineMinus" class="w-7 h-7 rounded-lg bg-bgPanel hover:bg-bgHover text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer">-</button>
               <div class="px-2 text-center">
                 <span class="block text-[9px] uppercase text-slate-400 font-bold leading-none">Όριο</span>
                 <span id="currentLineDisplay" class="font-mono text-sm font-extrabold text-amber-400">0.5</span>
               </div>
-              <button id="btnLinePlus" class="w-7 h-7 rounded-lg bg-bgCard hover:bg-bgHover text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer">+</button>
+              <button id="btnLinePlus" class="w-7 h-7 rounded-lg bg-bgPanel hover:bg-bgHover text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer">+</button>
             </div>
 
             <button id="btnAddToCombo" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs font-extrabold text-white shadow-lg shadow-emerald-600/20 transition cursor-pointer">
@@ -309,7 +309,7 @@
         </div>
 
         <!-- BAR CHART -->
-        <div class="relative bg-bgBase border border-borderSubtle rounded-xl p-3 sm:p-4 overflow-x-auto">
+        <div class="relative bg-[#03050a] border border-borderSubtle rounded-xl p-3 sm:p-4 overflow-x-auto">
           <div id="chartContainer"></div>
         </div>
       </div>
@@ -364,10 +364,10 @@
         </div>
 
         <!-- SMART SUGGESTION CONTROLS: COUNT (2-15) + MIN MINUTES + SCOPE SELECTOR -->
-        <div class="bg-bgBase/90 border border-amber-500/25 rounded-xl p-2.5 space-y-2">
+        <div class="bg-bgBase border border-amber-500/25 rounded-xl p-2.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <label for="suggestCountSelect" class="text-xs font-bold text-amber-300">Πλήθος πρότασης:</label>
-            <select id="suggestCountSelect" class="bg-bgCard border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-extrabold text-amber-300 outline-none focus:border-amber-400 cursor-pointer">
+            <select id="suggestCountSelect" class="bg-bgPanel border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-extrabold text-amber-300 outline-none focus:border-amber-400 cursor-pointer">
               <option value="2">2 props</option>
               <option value="3">3 props</option>
               <option value="4">4 props</option>
@@ -384,7 +384,7 @@
 
           <div class="flex items-center justify-between gap-2">
             <label for="minMinutesSelect" class="text-xs font-bold text-slate-300">Ελάχ. λεπτά (MIN):</label>
-            <select id="minMinutesSelect" class="bg-bgCard border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-extrabold text-blue-300 outline-none focus:border-blue-400 cursor-pointer">
+            <select id="minMinutesSelect" class="bg-bgPanel border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-extrabold text-blue-300 outline-none focus:border-blue-400 cursor-pointer">
               <option value="18">18+ λεπτά</option>
               <option value="22" selected>22+ λεπτά</option>
               <option value="25">25+ λεπτά</option>
@@ -394,7 +394,7 @@
 
           <div class="space-y-1">
             <label for="suggestScopeSelect" class="block text-[11px] font-bold text-slate-300">Επιλογή ομάδων για πρόταση:</label>
-            <select id="suggestScopeSelect" class="w-full bg-bgCard border border-borderSubtle rounded-lg px-2 py-1.5 text-xs font-bold text-white outline-none focus:border-amber-400 cursor-pointer">
+            <select id="suggestScopeSelect" class="w-full bg-bgPanel border border-borderSubtle rounded-lg px-2 py-1.5 text-xs font-bold text-white outline-none focus:border-amber-400 cursor-pointer">
               <option value="AUTO">Αυτόματο (Ματς / Ομάδα)</option>
               <option value="BOTH_GAME">Και τις 2 ομάδες του ματς</option>
               <option value="AWAY_GAME">Μόνο φιλοξενούμενο ματς</option>
@@ -409,13 +409,13 @@
 
         <div id="comboLegsContainer" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
 
-        <div class="bg-gradient-to-b from-bgCard to-bgBase border border-blue-500/30 rounded-2xl p-3.5 space-y-3">
+        <div class="bg-bgBase border border-blue-500/30 rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-slate-300">Φίλτρο / Παράθυρο:</span>
             <span id="comboWindowLabel" class="px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-mono text-xs font-bold">Όλα • L10</span>
           </div>
 
-          <div class="bg-bgBase/90 border border-borderSubtle rounded-xl p-2.5">
+          <div class="bg-bgPanel border border-borderSubtle rounded-xl p-2.5">
             <div class="flex items-center justify-between">
               <span class="text-[11px] font-semibold text-slate-400">Κοινή Επιτυχία (Όλα Μαζί)</span>
               <span id="jointHitFraction" class="font-mono text-xs text-slate-300">0/10</span>
@@ -424,7 +424,7 @@
               <span id="jointHitPct" class="font-mono text-2xl font-extrabold text-emerald-400">—</span>
               <span id="jointFairOdds" class="font-mono text-sm font-bold text-amber-400">Δίκαιη: —</span>
             </div>
-            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
+            <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-2">
               <div id="jointProgressBar" class="h-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
             </div>
           </div>
@@ -454,7 +454,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v15';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v16';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -1188,13 +1188,13 @@
             active ? 'bg-blue-600/20 border-blue-500/70 text-white' : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-200'
           }`;
           btn.innerHTML = `
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="inline-flex items-center gap-1.5 font-mono text-xs font-extrabold px-2 py-1 rounded-md bg-bgCard border border-borderSubtle text-white">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="inline-flex items-center gap-1.5 font-mono text-xs font-extrabold text-white">
                 ${teamLogoHtml(g.away, 'w-5 h-5')}
                 <span>${g.away}</span>
               </span>
-              <span class="text-xs font-bold text-slate-400">@</span>
-              <span class="inline-flex items-center gap-1.5 font-mono text-xs font-extrabold px-2 py-1 rounded-md bg-bgCard border border-borderSubtle text-white">
+              <span class="text-xs font-bold text-slate-500">@</span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-xs font-extrabold text-white">
                 ${teamLogoHtml(g.home, 'w-5 h-5')}
                 <span>${g.home}</span>
               </span>
@@ -1235,9 +1235,7 @@
           }`;
           btn.innerHTML = `
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-bgCard border border-borderSubtle shrink-0">
-                ${teamLogoHtml(team.abbr, 'w-6 h-6')}
-              </span>
+              ${teamLogoHtml(team.abbr, 'w-6 h-6')}
               <span class="text-xs font-bold truncate">${team.name}</span>
             </div>
             <span class="text-xs font-mono font-bold text-slate-400 ml-2">${tLogsCount}G</span>
@@ -1257,7 +1255,7 @@
       const switchBox = document.getElementById('matchupTeamSwitch');
       const container = document.getElementById('playersListContainer');
 
-      rosterLogoBox.innerHTML = teamLogoHtml(state.selectedTeam, 'w-6 h-6');
+      rosterLogoBox.innerHTML = teamLogoHtml(state.selectedTeam, 'w-7 h-7');
 
       const fullRoster = state.playersByTeam[state.selectedTeam] || [];
       const teamGamesCount = filterLogsByLocation(state.teamGameLogs[state.selectedTeam] || []).length;
@@ -1271,8 +1269,8 @@
         switchBox.classList.remove('hidden');
         [todayGame.away, todayGame.home].forEach(abbr => {
           const b = document.createElement('button');
-          b.className = `inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-xs font-extrabold cursor-pointer ${
-            state.selectedTeam === abbr ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+          b.className = `inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-mono text-xs font-extrabold cursor-pointer ${
+            state.selectedTeam === abbr ? 'text-white underline decoration-blue-400 decoration-2 underline-offset-4' : 'text-slate-400 hover:text-white'
           }`;
           b.innerHTML = `${teamLogoHtml(abbr, 'w-4 h-4')}<span>${abbr}</span>`;
           b.onclick = () => selectTeam(abbr);
@@ -1312,7 +1310,7 @@
         }`;
         btn.innerHTML = `
           <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-8 h-8 rounded-lg bg-bgCard border border-borderSubtle flex items-center justify-center font-mono text-xs font-extrabold text-blue-300 shrink-0">${p.pos}</span>
+            <span class="w-8 h-8 rounded-lg bg-bgPanel border border-borderSubtle flex items-center justify-center font-mono text-xs font-extrabold text-blue-300 shrink-0">${p.pos}</span>
             <div class="truncate">
               <div class="text-[13px] font-extrabold text-white truncate">${p.name}</div>
               <div class="text-[11px] text-slate-300 font-mono font-semibold mt-0.5"><span class="text-amber-300 font-bold">${avgMin.toFixed(1)}' MIN</span> • ${p.averages.pts}P • ${p.averages.reb}R • ${p.averages.ast}A <span class="text-slate-400 font-normal">(${pLogsCount}G)</span></div>
@@ -1504,10 +1502,17 @@
       const trackWidthPx = Math.max(260, chronoLogs.length * BAR_COL_PX + Math.max(0, chronoLogs.length - 1) * GAP_PX);
 
       const wrapper = document.createElement('div');
-      wrapper.className = 'flex items-stretch gap-2 min-w-full';
+      wrapper.className = 'relative flex items-stretch gap-2 min-w-full';
+
+      // Κίτρινη οριζόντια ευθεία σε όλο το πλάτος του κουτιού του διαγράμματος
+      const fullLineEl = document.createElement('div');
+      fullLineEl.className = 'absolute left-0 right-0 border-t-2 border-dashed border-amber-400 z-20 pointer-events-none';
+      fullLineEl.style.bottom = `calc(34px + ${linePct}% * (208px / 208px))`;
+      fullLineEl.style.bottom = `${(linePct / 100) * 208 + 34}px`;
+      wrapper.appendChild(fullLineEl);
 
       const yAxis = document.createElement('div');
-      yAxis.className = 'w-14 shrink-0 relative h-52 select-none';
+      yAxis.className = 'w-14 shrink-0 relative h-52 select-none z-30';
       const yBadge = document.createElement('div');
       yBadge.className = 'absolute right-0 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-mono text-[10px] font-extrabold shadow';
       yBadge.style.bottom = `calc(${linePct}% - 10px)`;
@@ -1516,7 +1521,7 @@
       wrapper.appendChild(yAxis);
 
       const rightScroll = document.createElement('div');
-      rightScroll.className = 'flex-1 min-w-0 flex justify-center';
+      rightScroll.className = 'flex-1 min-w-0 flex justify-center z-10';
 
       const track = document.createElement('div');
       track.className = 'flex flex-col shrink-0';
@@ -1525,11 +1530,6 @@
       const plotArea = document.createElement('div');
       plotArea.className = 'relative w-full h-52 flex items-end border-b border-borderSubtle';
       plotArea.style.gap = `${GAP_PX}px`;
-
-      const lineEl = document.createElement('div');
-      lineEl.className = 'absolute left-0 right-0 border-t-2 border-dashed border-amber-400/95 z-20 pointer-events-none';
-      lineEl.style.bottom = `${linePct}%`;
-      plotArea.appendChild(lineEl);
 
       chronoLogs.forEach(log => {
         const val = log[state.selectedStat] ?? 0;
@@ -1541,9 +1541,9 @@
         barCol.style.width = `${BAR_COL_PX}px`;
         barCol.innerHTML = `
           <div class="relative w-full rounded-t-[2px] transition-all duration-200 flex items-end justify-center pb-1.5 ${
-            isHit ? 'bg-emerald-500/90 hover:bg-emerald-400' : 'bg-rose-500/90 hover:bg-rose-400'
+            isHit ? 'bg-[#16a34a] hover:bg-[#22c55e]' : 'bg-[#dc2626] hover:bg-[#ef4444]'
           }" style="height: ${Math.max(heightPct, val > 0 ? 15 : 0)}%">
-            <span class="font-mono text-[10px] font-extrabold text-white leading-none select-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">${val}</span>
+            <span class="font-mono text-[10px] font-extrabold text-white leading-none select-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">${val}</span>
           </div>
         `;
         plotArea.appendChild(barCol);
@@ -1866,10 +1866,8 @@
         const card = document.createElement('div');
         card.className = 'bg-bgBase border border-borderSubtle rounded-xl p-2.5 flex items-center justify-between gap-2';
         card.innerHTML = `
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-7 h-7 rounded-lg bg-bgCard border border-borderSubtle flex items-center justify-center shrink-0">
-              ${teamLogoHtml(leg.team, 'w-5 h-5')}
-            </span>
+          <div class="flex items-center gap-2.5 min-w-0">
+            ${teamLogoHtml(leg.team, 'w-6 h-6')}
             <div class="min-w-0">
               <div class="text-xs font-extrabold text-white truncate">${labelText}</div>
               <div class="text-[11px] font-mono font-bold mt-0.5 text-emerald-400">
@@ -1877,7 +1875,7 @@
               </div>
             </div>
           </div>
-          <button class="w-7 h-7 rounded-lg bg-bgCard hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 text-xs cursor-pointer shrink-0">✕</button>
+          <button class="w-7 h-7 rounded-lg bg-bgPanel hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 text-xs cursor-pointer shrink-0">✕</button>
         `;
         card.querySelector('button').onclick = () => {
           state.comboLegs.splice(i, 1);
