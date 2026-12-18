@@ -460,7 +460,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v21';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v22';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -1498,17 +1498,22 @@
       const wrapper = document.createElement('div');
       wrapper.className = 'relative flex items-stretch gap-2 min-w-full';
 
-      // Κίτρινη γραμμή στο ίδιο 0..100% ύψος με το yBadge, ξεκινώντας ακριβώς από το κέντρο του w-14 (28px)
+      // Γραμμή στο ίδιο ακριβώς ύψος (h-52), ξεκινώντας από το κέντρο του yAxis (28px) μέχρι δεξιά
+      const lineOverlay = document.createElement('div');
+      lineOverlay.className = 'absolute top-0 h-52 right-0 z-20 pointer-events-none';
+      lineOverlay.style.left = '28px';
+
       const plotLineEl = document.createElement('div');
-      plotLineEl.className = 'absolute right-0 border-t-2 border-dashed border-amber-400 z-20 pointer-events-none';
-      plotLineEl.style.left = '28px';
-      plotLineEl.style.bottom = `${(linePct / 100) * 208 + 34}px`;
-      wrapper.appendChild(plotLineEl);
+      plotLineEl.className = 'absolute left-0 right-0 border-t-2 border-dashed border-amber-400';
+      plotLineEl.style.bottom = `${linePct}%`;
+      plotLineEl.style.transform = 'translateY(50%)';
+      lineOverlay.appendChild(plotLineEl);
+      wrapper.appendChild(lineOverlay);
 
       const yAxis = document.createElement('div');
       yAxis.className = 'w-14 shrink-0 relative h-52 select-none z-30';
       const yBadge = document.createElement('div');
-      yBadge.className = 'absolute right-0 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-mono text-[10px] font-black';
+      yBadge.className = 'absolute left-0 right-0 mx-auto w-fit px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-mono text-[10px] font-black';
       yBadge.style.bottom = `${linePct}%`;
       yBadge.style.transform = 'translateY(50%)';
       yBadge.textContent = state.customLine.toFixed(1);
