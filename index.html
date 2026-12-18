@@ -19,9 +19,9 @@
           },
           colors: {
             bgBase: '#03050a',
-            bgPanel: '#080d17',
-            bgCard: '#0e1524',
-            bgHover: '#141f33',
+            bgPanel: '#03050a',
+            bgCard: '#03050a',
+            bgHover: '#0b101b',
             borderSubtle: '#1a2538',
           }
         }
@@ -320,10 +320,10 @@
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-white">Πραγματικά Box Scores Παιχνιδιών</h3>
           <span id="logsCountLabel" class="text-[11px] text-slate-400">0 ματς</span>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
+        <div class="bg-bgBase border border-borderSubtle rounded-xl overflow-x-auto">
+          <table class="w-full text-left border-collapse bg-bgBase">
             <thead>
-              <tr class="border-b border-borderSubtle text-[10px] font-bold uppercase text-slate-400">
+              <tr class="border-b border-borderSubtle text-[10px] font-bold uppercase text-slate-400 bg-bgBase">
                 <th class="py-2 px-1.5">Ημ/νία</th>
                 <th class="py-2 px-1.5">Αντ.</th>
                 <th class="py-2 px-1.5 text-center">MIN</th>
@@ -341,7 +341,7 @@
                 <th class="py-2 px-1.5 text-right">Αποτ.</th>
               </tr>
             </thead>
-            <tbody id="gameLogsTableBody" class="divide-y divide-borderSubtle/60 text-xs font-mono"></tbody>
+            <tbody id="gameLogsTableBody" class="divide-y divide-borderSubtle/60 text-xs font-mono bg-bgBase"></tbody>
           </table>
         </div>
       </div>
@@ -424,7 +424,7 @@
               <span id="jointHitPct" class="font-mono text-2xl font-extrabold text-emerald-400">—</span>
               <span id="jointFairOdds" class="font-mono text-sm font-bold text-amber-400">Δίκαιη: —</span>
             </div>
-            <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-2">
+            <div class="w-full h-1.5 bg-bgBase rounded-full overflow-hidden mt-2">
               <div id="jointProgressBar" class="h-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
             </div>
           </div>
@@ -454,7 +454,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v17';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v19';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -1504,11 +1504,12 @@
       const wrapper = document.createElement('div');
       wrapper.className = 'relative flex items-stretch gap-2 min-w-full';
 
-      // Κίτρινη γραμμή ακριβώς δεξιά από το νούμερο του ορίου
-      const lineFromNumEl = document.createElement('div');
-      lineFromNumEl.className = 'absolute left-14 right-0 border-t-2 border-dashed border-amber-400 z-20 pointer-events-none';
-      lineFromNumEl.style.bottom = `${(linePct / 100) * 208 + 34}px`;
-      wrapper.appendChild(lineFromNumEl);
+      // Κίτρινη γραμμή που ξεκινάει ακριβώς από τη μέση του yBadge (w-14 = 56px -> κέντρο 28px)
+      const lineFromMidEl = document.createElement('div');
+      lineFromMidEl.className = 'absolute right-0 border-t-2 border-dashed border-amber-400 z-20 pointer-events-none';
+      lineFromMidEl.style.left = '28px';
+      lineFromMidEl.style.bottom = `${(linePct / 100) * 208 + 34}px`;
+      wrapper.appendChild(lineFromMidEl);
 
       const yAxis = document.createElement('div');
       yAxis.className = 'w-14 shrink-0 relative h-52 select-none z-30';
