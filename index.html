@@ -124,9 +124,12 @@
 
       <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-3 shadow-xl flex-1 flex flex-col">
         <div class="flex items-center justify-between mb-2.5 gap-2">
-          <div class="min-w-0">
-            <h2 id="rosterTitle" class="text-xs font-extrabold uppercase tracking-wider text-white truncate">Παίκτες Ομάδας</h2>
-            <p id="rosterSubtitle" class="text-xs font-medium text-slate-400 truncate mt-0.5">Επίλεξε παίκτη για L5–L30</p>
+          <div class="flex items-center gap-2 min-w-0">
+            <div id="rosterTeamLogoBox" class="w-7 h-7 rounded-lg bg-bgBase border border-borderSubtle flex items-center justify-center shrink-0 overflow-hidden"></div>
+            <div class="min-w-0">
+              <h2 id="rosterTitle" class="text-xs font-extrabold uppercase tracking-wider text-white truncate">Παίκτες Ομάδας</h2>
+              <p id="rosterSubtitle" class="text-xs font-medium text-slate-400 truncate mt-0.5">Επίλεξε παίκτη για L5–L30</p>
+            </div>
           </div>
           <div id="matchupTeamSwitch" class="hidden flex items-center gap-1 bg-bgBase p-1 rounded-lg border border-borderSubtle shrink-0"></div>
         </div>
@@ -139,13 +142,16 @@
       <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-4 shadow-xl">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="flex items-center gap-3.5">
-            <div id="playerAvatar" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/30 to-emerald-600/25 border border-blue-500/40 flex items-center justify-center text-lg font-extrabold text-blue-300">
+            <div id="playerAvatar" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/30 to-emerald-600/25 border border-blue-500/40 flex items-center justify-center text-lg font-extrabold text-blue-300 shrink-0">
               —
             </div>
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <h2 id="playerName" class="text-xl font-extrabold text-white tracking-tight">Επιλογή Παίκτη</h2>
-                <span id="playerPosBadge" class="px-2 py-0.5 text-xs font-bold rounded-md bg-bgCard border border-borderSubtle text-slate-300">—</span>
+                <span id="playerTeamBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-bold rounded-md bg-bgCard border border-borderSubtle text-slate-200">
+                  <span id="playerTeamLogoSlot" class="w-4 h-4 inline-flex items-center justify-center"></span>
+                  <span id="playerPosBadge">—</span>
+                </span>
                 <span id="playerStatusBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
                   REAL DATA
                 </span>
@@ -178,7 +184,10 @@
         <div class="mt-4 pt-4 border-t border-borderSubtle/80 bg-bgBase/90 border border-borderSubtle rounded-2xl p-3.5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-mono text-xs font-extrabold" id="activeTeamAbbrLabel">DEN</span>
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-mono text-xs font-extrabold">
+                <span id="activeTeamLogoSlot" class="w-4 h-4 inline-flex items-center justify-center"></span>
+                <span id="activeTeamAbbrLabel">DEN</span>
+              </span>
               <span class="text-xs font-extrabold text-white">Νίκη, Χάντικαπ & Πόντοι Ομάδας / Αγώνα</span>
             </div>
             <span id="teamHitPreviewBadge" class="font-mono text-xs font-extrabold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
@@ -445,7 +454,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v11';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v13';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -523,6 +532,24 @@
 
     function normTeamAbbr(a) {
       return ({ GS: 'GSW', NO: 'NOP', NY: 'NYK', SA: 'SAS', UTAH: 'UTA', WSH: 'WAS' }[a] || a);
+    }
+
+    function getTeamLogoUrl(abbr) {
+      const clean = normTeamAbbr(String(abbr || '').toUpperCase());
+      return `https://a.espncdn.com/i/teamlogos/nba/500/${clean.toLowerCase()}.png`;
+    }
+
+    function teamLogoHtml(abbr, sizeClass = 'w-5 h-5', extraClass = '') {
+      const clean = normTeamAbbr(String(abbr || '').toUpperCase());
+      const url = getTeamLogoUrl(clean);
+      return `
+        <span class="inline-flex items-center justify-center shrink-0 ${sizeClass} ${extraClass}">
+          <img src="${url}" alt="${clean}" loading="lazy"
+               class="w-full h-full object-contain"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+          <span class="hidden font-mono text-[9px] font-extrabold text-slate-200">${clean}</span>
+        </span>
+      `;
     }
 
     function getTeamMeta(abbr) {
@@ -1132,12 +1159,18 @@
             active ? 'bg-blue-600/20 border-blue-500/70 text-white' : 'bg-bgBase hover:bg-bgHover border-borderSubtle text-slate-200'
           }`;
           btn.innerHTML = `
-            <div class="flex items-center gap-2">
-              <span class="font-mono text-xs font-extrabold px-2 py-1 rounded-md bg-bgCard border border-borderSubtle text-white">${g.away}</span>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="inline-flex items-center gap-1.5 font-mono text-xs font-extrabold px-2 py-1 rounded-md bg-bgCard border border-borderSubtle text-white">
+                ${teamLogoHtml(g.away, 'w-4 h-4')}
+                <span>${g.away}</span>
+              </span>
               <span class="text-xs font-bold text-slate-400">@</span>
-              <span class="font-mono text-xs font-extrabold px-2 py-1 rounded-md bg-bgCard border border-borderSubtle text-white">${g.home}</span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-xs font-extrabold px-2 py-1 rounded-md bg-bgCard border border-borderSubtle text-white">
+                ${teamLogoHtml(g.home, 'w-4 h-4')}
+                <span>${g.home}</span>
+              </span>
             </div>
-            <div class="text-right leading-tight">
+            <div class="text-right leading-tight shrink-0 ml-1.5">
               ${scoreBadge}
               ${hasScore ? `<span class="block text-[10px] font-semibold text-slate-400 mt-0.5">${g.statusText}</span>` : ''}
             </div>
@@ -1173,10 +1206,12 @@
           }`;
           btn.innerHTML = `
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="font-mono text-xs font-extrabold px-2 py-1 rounded-md bg-bgCard border border-borderSubtle text-white">${team.abbr}</span>
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-md bg-bgCard border border-borderSubtle shrink-0">
+                ${teamLogoHtml(team.abbr, 'w-5 h-5')}
+              </span>
               <span class="text-xs font-bold truncate">${team.name}</span>
             </div>
-            <span class="text-xs font-mono font-bold text-slate-400">${tLogsCount}G</span>
+            <span class="text-xs font-mono font-bold text-slate-400 ml-2">${tLogsCount}G</span>
           `;
           btn.onclick = () => selectTeam(team.abbr);
           container.appendChild(btn);
@@ -1187,10 +1222,13 @@
     function renderRoster() {
       const teamMeta = getTeamMeta(state.selectedTeam);
       const todayGame = getTeamTodayGame(state.selectedTeam);
+      const rosterLogoBox = document.getElementById('rosterTeamLogoBox');
       const rosterTitle = document.getElementById('rosterTitle');
       const rosterSub = document.getElementById('rosterSubtitle');
       const switchBox = document.getElementById('matchupTeamSwitch');
       const container = document.getElementById('playersListContainer');
+
+      rosterLogoBox.innerHTML = teamLogoHtml(state.selectedTeam, 'w-5 h-5');
 
       const fullRoster = state.playersByTeam[state.selectedTeam] || [];
       const teamGamesCount = filterLogsByLocation(state.teamGameLogs[state.selectedTeam] || []).length;
@@ -1204,10 +1242,10 @@
         switchBox.classList.remove('hidden');
         [todayGame.away, todayGame.home].forEach(abbr => {
           const b = document.createElement('button');
-          b.className = `px-2 py-1 rounded-md font-mono text-xs font-extrabold cursor-pointer ${
+          b.className = `inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-xs font-extrabold cursor-pointer ${
             state.selectedTeam === abbr ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
           }`;
-          b.textContent = abbr;
+          b.innerHTML = `${teamLogoHtml(abbr, 'w-3.5 h-3.5')}<span>${abbr}</span>`;
           b.onclick = () => selectTeam(abbr);
           switchBox.appendChild(b);
         });
@@ -1338,6 +1376,7 @@
       renderStatTabs();
 
       document.getElementById('activeTeamAbbrLabel').textContent = state.selectedTeam;
+      document.getElementById('activeTeamLogoSlot').innerHTML = teamLogoHtml(state.selectedTeam, 'w-4 h-4');
 
       document.querySelectorAll('.loc-btn').forEach(btn => {
         btn.className = btn.dataset.loc === state.locationFilter
@@ -1372,6 +1411,7 @@
       if (!player || filteredPlayerLogs.length === 0) {
         document.getElementById('playerAvatar').textContent = '—';
         document.getElementById('playerName').textContent = player ? player.name : 'Δεν υπάρχουν δεδομένα';
+        document.getElementById('playerTeamLogoSlot').innerHTML = teamLogoHtml(state.selectedTeam, 'w-4 h-4');
         document.getElementById('playerPosBadge').textContent = `${player?.pos || '—'} • ${state.selectedTeam}`;
         document.getElementById('playerMetaLine').textContent = player && player.logs?.length
           ? `Δεν υπάρχουν ματς για το φίλτρο «${getLocationLabel()}».`
@@ -1384,7 +1424,7 @@
         document.getElementById('kpiLastGame').textContent = '—';
         document.getElementById('kpiLastGameOpp').textContent = '—';
         document.getElementById('logsCountLabel').textContent = '0 ματς';
-        chartContainer.className = 'w-full h-56 flex items-center justify-center text-xs text-slate-400';
+        chartContainer.className = 'w-full h-48 flex items-center justify-center text-xs text-slate-400';
         chartContainer.innerHTML = `Δεν υπάρχουν ματς με το επιλεγμένο φίλτρο έδρας.`;
         return;
       }
@@ -1393,6 +1433,7 @@
       const avgMin = player.averages?.min ?? 0;
       document.getElementById('playerAvatar').textContent = player.name.split(' ').map(w => w[0]).slice(0, 2).join('');
       document.getElementById('playerName').textContent = player.name;
+      document.getElementById('playerTeamLogoSlot').innerHTML = teamLogoHtml(player.team, 'w-4 h-4');
       document.getElementById('playerPosBadge').textContent = `${player.pos} • ${player.team}`;
       document.getElementById('playerMetaLine').innerHTML =
         `Μ.Ο. <span class="text-amber-300 font-mono font-bold">${avgMin.toFixed(1)}' MIN</span> • Τελευταίο real ματς: <span class="text-slate-200 font-semibold">${lastLog.date} ${lastLog.isHome ? 'vs' : '@'} ${lastLog.opp} (${lastLog.result})</span> • Φίλτρο: <span class="text-blue-300 font-semibold">${getLocationLabel()} (${filteredPlayerLogs.length}G)</span>`;
@@ -1429,15 +1470,30 @@
       const maxVal = Math.max(...values, state.customLine, 3) * 1.12;
       const linePct = (state.customLine / maxVal) * 100;
 
-      // 1) Καθαρή περιοχή μπαρών (0% = βάση, 100% = κορυφή)
-      const plotArea = document.createElement('div');
-      plotArea.className = 'relative w-full h-56 flex items-end justify-between gap-1.5 sm:gap-2 border-b border-borderSubtle';
+      // Κύρια διάταξη: αριστερή στήλη ορίου έξω από τις μπάρες + κολλητές μπάρες
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex items-stretch gap-2';
 
-      // Ενιαία συμπαγής γραμμή ορίου ακριβώς στην αναλογική θέση
+      // Αριστερή στήλη ορίου (εκτός μπαρών)
+      const yAxis = document.createElement('div');
+      yAxis.className = 'w-14 shrink-0 relative h-48 select-none';
+      const yBadge = document.createElement('div');
+      yBadge.className = 'absolute right-0 -translate-y-1/2 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-mono text-[10px] font-extrabold shadow';
+      yBadge.style.bottom = `calc(${linePct}% - 10px)`;
+      yBadge.textContent = state.customLine.toFixed(1);
+      yAxis.appendChild(yBadge);
+      wrapper.appendChild(yAxis);
+
+      // Δεξιά στήλη: κολλητές μπάρες + γραμμή ορίου + σήμα αντιπάλου & ημερομηνία κάτω
+      const rightCol = document.createElement('div');
+      rightCol.className = 'flex-1 flex flex-col min-w-0';
+
+      const plotArea = document.createElement('div');
+      plotArea.className = 'relative w-full h-48 flex items-end gap-0 border-b border-borderSubtle';
+
       const lineEl = document.createElement('div');
-      lineEl.className = 'absolute left-0 right-0 border-t-2 border-solid border-amber-400 z-20 pointer-events-none flex justify-end';
+      lineEl.className = 'absolute left-0 right-0 border-t-2 border-dashed border-amber-400/95 z-20 pointer-events-none';
       lineEl.style.bottom = `${linePct}%`;
-      lineEl.innerHTML = `<span class="-mt-5 px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-mono text-[10px] font-extrabold shadow">ΟΡΙΟ ${state.customLine.toFixed(1)}</span>`;
       plotArea.appendChild(lineEl);
 
       chronoLogs.forEach(log => {
@@ -1446,36 +1502,38 @@
         const heightPct = val <= 0 ? 0 : (val / maxVal) * 100;
 
         const barCol = document.createElement('div');
-        barCol.className = 'flex-1 h-full relative flex justify-center items-end min-w-[28px]';
+        barCol.className = 'flex-1 h-full relative flex items-end min-w-[26px]';
         barCol.innerHTML = `
-          <div class="relative w-full max-w-[30px] rounded-t-lg transition-all duration-200 ${
-            isHit ? 'bg-gradient-to-t from-emerald-600/85 to-emerald-400' : 'bg-gradient-to-t from-rose-600/80 to-rose-400'
-          }" style="height: ${heightPct}%">
-            <span class="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[11px] font-extrabold whitespace-nowrap ${
-              isHit ? 'text-emerald-400' : 'text-rose-400'
-            }">${val}</span>
+          <div class="relative w-full rounded-t-[2px] border-r border-slate-950/35 transition-all duration-200 flex items-end justify-center pb-1 ${
+            isHit ? 'bg-emerald-500/90 hover:bg-emerald-400' : 'bg-rose-500/90 hover:bg-rose-400'
+          }" style="height: ${Math.max(heightPct, val > 0 ? 14 : 0)}%">
+            <span class="font-mono text-[10px] font-extrabold text-slate-950 leading-none select-none">${val}</span>
           </div>
         `;
         plotArea.appendChild(barCol);
       });
 
-      // 2) Ξεχωριστή γραμμή ετικετών (αντίπαλος & ημερομηνία) κάτω από τις μπάρες
       const labelsRow = document.createElement('div');
-      labelsRow.className = 'w-full flex items-start justify-between gap-1.5 sm:gap-2 pt-2';
+      labelsRow.className = 'w-full flex items-start gap-0 pt-2';
 
       chronoLogs.forEach(log => {
         const lbl = document.createElement('div');
-        lbl.className = 'flex-1 text-center min-w-[28px]';
+        lbl.className = 'flex-1 flex flex-col items-center text-center min-w-[26px]';
         lbl.innerHTML = `
-          <span class="block font-mono text-[11px] font-extrabold text-slate-100 leading-tight whitespace-nowrap">${log.isHome ? 'vs' : '@'} ${log.opp}</span>
-          <span class="block font-mono text-[10px] font-medium text-slate-400 leading-tight whitespace-nowrap mt-0.5">${log.date}</span>
+          <span title="${log.isHome ? 'vs' : '@'} ${log.opp}" class="inline-flex items-center justify-center w-5 h-5 rounded bg-bgCard border border-borderSubtle/70">
+            ${teamLogoHtml(log.opp, 'w-3.5 h-3.5')}
+          </span>
+          <span class="block font-mono text-[9px] font-medium text-slate-400 leading-tight whitespace-nowrap mt-0.5">${log.date}</span>
         `;
         labelsRow.appendChild(lbl);
       });
 
-      chartContainer.className = 'min-w-[540px] flex flex-col pt-6 select-none';
-      chartContainer.appendChild(plotArea);
-      chartContainer.appendChild(labelsRow);
+      rightCol.appendChild(plotArea);
+      rightCol.appendChild(labelsRow);
+      wrapper.appendChild(rightCol);
+
+      chartContainer.className = 'min-w-[540px] select-none';
+      chartContainer.appendChild(wrapper);
 
       sliceLogs.forEach((log, idx) => {
         const val = log[state.selectedStat] ?? 0;
@@ -1486,7 +1544,9 @@
         tr.className = 'hover:bg-bgHover/60 transition';
         tr.innerHTML = `
           <td class="py-1.5 px-1.5 text-slate-300">${log.date} ${idx === 0 ? '<span class="px-1 text-[9px] rounded bg-blue-500/20 text-blue-300">G1</span>' : ''}</td>
-          <td class="py-1.5 px-1.5 text-slate-200 font-bold">${log.isHome ? 'vs' : '@'} ${log.opp}</td>
+          <td class="py-1.5 px-1.5 text-slate-200 font-bold">
+            <span class="inline-flex items-center gap-1">${log.isHome ? 'vs' : '@'} ${teamLogoHtml(log.opp, 'w-3.5 h-3.5')} ${log.opp}</span>
+          </td>
           <td class="py-1.5 px-1.5 text-center text-slate-400">${log.min}'</td>
           <td class="py-1.5 px-1.5 text-center ${hl('pts')}">${log.pts}</td>
           <td class="py-1.5 px-1.5 text-center ${hl('reb')}">${log.reb}</td>
@@ -1761,19 +1821,24 @@
       resolved.forEach((leg, i) => {
         const pct = Math.round(leg.prob * 100);
         const labelText = leg.kind === 'player'
-          ? `${leg.playerName} (${leg.team}): ${leg.side} ${leg.line.toFixed(1)} ${leg.statLabel}`
+          ? `${leg.playerName}: ${leg.side} ${leg.line.toFixed(1)} ${leg.statLabel}`
           : leg.title;
 
         const card = document.createElement('div');
         card.className = 'bg-bgBase border border-borderSubtle rounded-xl p-2.5 flex items-center justify-between gap-2';
         card.innerHTML = `
-          <div class="min-w-0">
-            <div class="text-xs font-extrabold text-white truncate">${labelText}</div>
-            <div class="text-[11px] font-mono font-bold mt-1 text-emerald-400">
-              ${leg.hits}/${leg.totalGames} <span class="text-slate-400 font-normal">(${pct}%)</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-lg bg-bgCard border border-borderSubtle flex items-center justify-center shrink-0">
+              ${teamLogoHtml(leg.team, 'w-4 h-4')}
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-white truncate">${labelText}</div>
+              <div class="text-[11px] font-mono font-bold mt-0.5 text-emerald-400">
+                ${leg.hits}/${leg.totalGames} <span class="text-slate-400 font-normal">(${pct}%)</span>
+              </div>
             </div>
           </div>
-          <button class="w-7 h-7 rounded-lg bg-bgCard hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 text-xs cursor-pointer">✕</button>
+          <button class="w-7 h-7 rounded-lg bg-bgCard hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 text-xs cursor-pointer shrink-0">✕</button>
         `;
         card.querySelector('button').onclick = () => {
           state.comboLegs.splice(i, 1);
