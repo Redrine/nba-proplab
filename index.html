@@ -401,6 +401,7 @@
           <div class="space-y-1">
             <label for="suggestScopeSelect" class="block text-[11px] font-extrabold text-slate-300">Επιλογή ομάδων για πρόταση:</label>
             <select id="suggestScopeSelect" class="w-full bg-bgPanel border border-borderSubtle rounded-lg px-2 py-1.5 text-xs font-extrabold text-white outline-none focus:border-amber-400 cursor-pointer">
+              <option value="ALL_SLATE">Όλα τα ματς της ημέρας (Slate)</option>
               <option value="AUTO">Αυτόματο (Ματς / Ομάδα)</option>
               <option value="BOTH_GAME">Και τις 2 ομάδες του ματς</option>
               <option value="AWAY_GAME">Μόνο φιλοξενούμενο ματς</option>
@@ -460,7 +461,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v22';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v23';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -539,7 +540,7 @@
       customLine: 0.5,
       suggestCount: 6,
       minMinutes: 22,
-      suggestScope: 'AUTO',
+      suggestScope: 'ALL_SLATE',
       comboLegs: [],
       isSyncing: false,
       lastSyncedAt: null
@@ -631,6 +632,15 @@
       const scope = state.suggestScope;
       const g = getSelectedGame() || getTeamTodayGame(state.selectedTeam);
 
+      if (scope === 'ALL_SLATE') {
+        const slateTeams = new Set();
+        (state.todaysGames || []).forEach(game => {
+          if (game.away) slateTeams.add(game.away);
+          if (game.home) slateTeams.add(game.home);
+        });
+        if (slateTeams.size > 0) return Array.from(slateTeams);
+        return ALL_30_TEAMS.map(t => t.abbr);
+      }
       if (scope === 'BOTH_GAME') {
         return g ? [g.away, g.home] : [state.selectedTeam];
       }
@@ -1498,7 +1508,6 @@
       const wrapper = document.createElement('div');
       wrapper.className = 'relative flex items-stretch gap-2 min-w-full';
 
-      // Γραμμή στο ίδιο ακριβώς ύψος (h-52), ξεκινώντας από το κέντρο του yAxis (28px) μέχρι δεξιά
       const lineOverlay = document.createElement('div');
       lineOverlay.className = 'absolute top-0 h-52 right-0 z-20 pointer-events-none';
       lineOverlay.style.left = '28px';
@@ -1696,35 +1705,14 @@
 
       const picked = [];
       const usedPlayerStatPairs = new Set();
+      const usedPlayers = new Set();
 
-      if (teamsToSearch.length === 2 && targetCount >= 2) {
-        for (const teamAbbr of teamsToSearch) {
-          const bestForTeam = candidates.find(item => {
-            const pairKey = `${item.playerId}__${item.statKey}`;
-            return item.team === teamAbbr && !usedPlayerStatPairs.has(pairKey);
-          });
-          if (bestForTeam && picked.length < targetCount) {
-            usedPlayerStatPairs.add(`${bestForTeam.playerId}__${bestForTeam.statKey}`);
-            picked.push({
-              id: bestForTeam.id,
-              kind: bestForTeam.kind,
-              playerId: bestForTeam.playerId,
-              playerName: bestForTeam.playerName,
-              team: bestForTeam.team,
-              statKey: bestForTeam.statKey,
-              statLabel: bestForTeam.statLabel,
-              side: bestForTeam.side,
-              line: bestForTeam.line
-            });
-          }
-        }
-      }
-
+      // 1ο πέρασμα: 1 καλύτερο prop ανά παίκτη
       for (const item of candidates) {
+        if (picked.length >= targetCount) break;
+        if (usedPlayers.has(item.playerId)) continue;
         const pairKey = `${item.playerId}__${item.statKey}`;
-        if (usedPlayerStatPairs.has(pairKey)) continue;
-        if (picked.some(p => p.id === item.id)) continue;
-
+        usedPlayers.add(item.playerId);
         usedPlayerStatPairs.add(pairKey);
         picked.push({
           id: item.id,
@@ -1737,17 +1725,35 @@
           side: item.side,
           line: item.line
         });
-        if (picked.length >= targetCount) break;
       }
 
-      if (picked.length < 2) {
-        showToast(`Δεν βρέθηκαν αρκετά σταθερά OVER props (${teamsToSearch.join(' / ')} • ${minMins}'+ • L${evalWindow}).`);
+      // 2ο πέρασμα: αν δεν φτάνουν οι παίκτες, διαφορετικό stat στον ίδιο παίκτη
+      for (const item of candidates) {
+        if (picked.length >= targetCount) break;
+        const pairKey = `${item.playerId}__${item.statKey}`;
+        if (usedPlayerStatPairs.has(pairKey)) continue;
+        usedPlayerStatPairs.add(pairKey);
+        picked.push({
+          id: item.id,
+          kind: item.kind,
+          playerId: item.playerId,
+          playerName: item.playerName,
+          team: item.team,
+          statKey: item.statKey,
+          statLabel: item.statLabel,
+          side: item.side,
+          line: item.line
+        });
+      }
+
+      if (picked.length === 0) {
+        showToast(`Δεν βρέθηκαν σταθερά OVER props (${teamsToSearch.length} ομάδες • ${minMins}'+ • L${evalWindow}).`);
         return;
       }
 
-      state.comboLegs = picked;
+      state.comboLegs = picked.slice(0, targetCount);
       renderCombo();
-      showToast(`Προτάθηκαν ${picked.length} OVER props (${teamsToSearch.join(' + ')})`);
+      showToast(`Προτάθηκαν ${state.comboLegs.length} OVER props (${state.suggestScope === 'ALL_SLATE' ? 'Όλο το Slate' : teamsToSearch.join(' + ')})`);
     }
 
     function addCurrentPlayerLegToCombo() {
