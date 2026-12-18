@@ -445,7 +445,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v10';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v11';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -1011,7 +1011,10 @@
             p.logs = p.logs.slice(0, 30);
             recomputePlayerAverages(p);
           });
-          db[teamAbbr].sort((a, b) => (b.averages.pts || 0) - (a.averages.pts || 0));
+          db[teamAbbr].sort((a, b) =>
+            (b.averages?.min || 0) - (a.averages?.min || 0) ||
+            (b.averages?.pts || 0) - (a.averages?.pts || 0)
+          );
         });
 
         Object.keys(teamLogsMap).forEach(teamAbbr => {
@@ -1212,8 +1215,12 @@
         switchBox.classList.add('hidden');
       }
 
+      const sortedRoster = [...fullRoster].sort((a, b) =>
+        (b.averages?.min || 0) - (a.averages?.min || 0) ||
+        (b.averages?.pts || 0) - (a.averages?.pts || 0)
+      );
       const q = state.searchQuery.trim().toLowerCase();
-      const filtered = fullRoster.filter(p => !q || p.name.toLowerCase().includes(q) || p.pos.toLowerCase().includes(q));
+      const filtered = sortedRoster.filter(p => !q || p.name.toLowerCase().includes(q) || p.pos.toLowerCase().includes(q));
 
       container.innerHTML = '';
       if (filtered.length === 0) {
