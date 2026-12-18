@@ -454,7 +454,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v13';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v14';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -1470,26 +1470,35 @@
       const maxVal = Math.max(...values, state.customLine, 3) * 1.12;
       const linePct = (state.customLine / maxVal) * 100;
 
-      // Κύρια διάταξη: αριστερή στήλη ορίου έξω από τις μπάρες + κολλητές μπάρες
+      // Σταθερό στενό πλάτος μπάρας (fixed) ανεξαρτήτως L5-L30, κεντραρισμένο όταν χωράει
+      const BAR_COL_PX = 26;
+      const GAP_PX = 2;
+      const trackWidthPx = Math.max(240, chronoLogs.length * BAR_COL_PX + Math.max(0, chronoLogs.length - 1) * GAP_PX);
+
       const wrapper = document.createElement('div');
-      wrapper.className = 'flex items-stretch gap-2';
+      wrapper.className = 'flex items-stretch gap-2 min-w-full';
 
       // Αριστερή στήλη ορίου (εκτός μπαρών)
       const yAxis = document.createElement('div');
-      yAxis.className = 'w-14 shrink-0 relative h-48 select-none';
+      yAxis.className = 'w-14 shrink-0 relative h-52 select-none';
       const yBadge = document.createElement('div');
-      yBadge.className = 'absolute right-0 -translate-y-1/2 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-mono text-[10px] font-extrabold shadow';
+      yBadge.className = 'absolute right-0 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-mono text-[10px] font-extrabold shadow';
       yBadge.style.bottom = `calc(${linePct}% - 10px)`;
       yBadge.textContent = state.customLine.toFixed(1);
       yAxis.appendChild(yBadge);
       wrapper.appendChild(yAxis);
 
-      // Δεξιά στήλη: κολλητές μπάρες + γραμμή ορίου + σήμα αντιπάλου & ημερομηνία κάτω
-      const rightCol = document.createElement('div');
-      rightCol.className = 'flex-1 flex flex-col min-w-0';
+      // Δεξιά στήλη: κεντραρισμένο track σταθερού πλάτους μπάρας
+      const rightScroll = document.createElement('div');
+      rightScroll.className = 'flex-1 min-w-0 flex justify-center';
+
+      const track = document.createElement('div');
+      track.className = 'flex flex-col shrink-0';
+      track.style.width = `${trackWidthPx}px`;
 
       const plotArea = document.createElement('div');
-      plotArea.className = 'relative w-full h-48 flex items-end gap-0 border-b border-borderSubtle';
+      plotArea.className = 'relative w-full h-52 flex items-end border-b border-borderSubtle';
+      plotArea.style.gap = `${GAP_PX}px`;
 
       const lineEl = document.createElement('div');
       lineEl.className = 'absolute left-0 right-0 border-t-2 border-dashed border-amber-400/95 z-20 pointer-events-none';
@@ -1502,37 +1511,41 @@
         const heightPct = val <= 0 ? 0 : (val / maxVal) * 100;
 
         const barCol = document.createElement('div');
-        barCol.className = 'flex-1 h-full relative flex items-end min-w-[26px]';
+        barCol.className = 'h-full relative flex items-end shrink-0';
+        barCol.style.width = `${BAR_COL_PX}px`;
         barCol.innerHTML = `
-          <div class="relative w-full rounded-t-[2px] border-r border-slate-950/35 transition-all duration-200 flex items-end justify-center pb-1 ${
+          <div class="relative w-full rounded-t-[2px] transition-all duration-200 flex items-end justify-center pb-1.5 ${
             isHit ? 'bg-emerald-500/90 hover:bg-emerald-400' : 'bg-rose-500/90 hover:bg-rose-400'
-          }" style="height: ${Math.max(heightPct, val > 0 ? 14 : 0)}%">
-            <span class="font-mono text-[10px] font-extrabold text-slate-950 leading-none select-none">${val}</span>
+          }" style="height: ${Math.max(heightPct, val > 0 ? 15 : 0)}%">
+            <span class="font-mono text-[10px] font-extrabold text-white leading-none select-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">${val}</span>
           </div>
         `;
         plotArea.appendChild(barCol);
       });
 
       const labelsRow = document.createElement('div');
-      labelsRow.className = 'w-full flex items-start gap-0 pt-2';
+      labelsRow.className = 'w-full flex items-start pt-2';
+      labelsRow.style.gap = `${GAP_PX}px`;
 
       chronoLogs.forEach(log => {
         const lbl = document.createElement('div');
-        lbl.className = 'flex-1 flex flex-col items-center text-center min-w-[26px]';
+        lbl.className = 'flex flex-col items-center text-center shrink-0';
+        lbl.style.width = `${BAR_COL_PX}px`;
         lbl.innerHTML = `
           <span title="${log.isHome ? 'vs' : '@'} ${log.opp}" class="inline-flex items-center justify-center w-5 h-5 rounded bg-bgCard border border-borderSubtle/70">
             ${teamLogoHtml(log.opp, 'w-3.5 h-3.5')}
           </span>
-          <span class="block font-mono text-[9px] font-medium text-slate-400 leading-tight whitespace-nowrap mt-0.5">${log.date}</span>
+          <span class="block font-mono text-[8px] font-medium text-slate-400 leading-tight whitespace-nowrap mt-0.5">${log.date}</span>
         `;
         labelsRow.appendChild(lbl);
       });
 
-      rightCol.appendChild(plotArea);
-      rightCol.appendChild(labelsRow);
-      wrapper.appendChild(rightCol);
+      track.appendChild(plotArea);
+      track.appendChild(labelsRow);
+      rightScroll.appendChild(track);
+      wrapper.appendChild(rightScroll);
 
-      chartContainer.className = 'min-w-[540px] select-none';
+      chartContainer.className = 'w-full select-none';
       chartContainer.appendChild(wrapper);
 
       sliceLogs.forEach((log, idx) => {
