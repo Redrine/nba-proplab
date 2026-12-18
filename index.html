@@ -18,11 +18,11 @@
             mono: ['JetBrains Mono', 'monospace'],
           },
           colors: {
-            bgBase: '#05080f',
-            bgPanel: '#0b101b',
-            bgCard: '#111827',
-            bgHover: '#172236',
-            borderSubtle: '#1d293d',
+            bgBase: '#03050a',
+            bgPanel: '#080d17',
+            bgCard: '#0e1524',
+            bgHover: '#141f33',
+            borderSubtle: '#1a2538',
           }
         }
       }
@@ -30,9 +30,9 @@
   </script>
   <style>
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #05080f; }
-    ::-webkit-scrollbar-thumb { background: #1d293d; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #334669; }
+    ::-webkit-scrollbar-track { background: #03050a; }
+    ::-webkit-scrollbar-thumb { background: #1a2538; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #2d3e5e; }
     .tab-active {
       background: linear-gradient(135deg, rgba(59,130,246,0.24), rgba(16,185,129,0.16));
       border-color: rgba(59,130,246,0.6);
@@ -309,7 +309,7 @@
         </div>
 
         <!-- BAR CHART -->
-        <div class="relative bg-[#03050a] border border-borderSubtle rounded-xl p-3 sm:p-4 overflow-x-auto">
+        <div class="relative bg-bgBase border border-borderSubtle rounded-xl p-3 sm:p-4 overflow-x-auto">
           <div id="chartContainer"></div>
         </div>
       </div>
@@ -454,7 +454,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v16';
+    const STORAGE_KEY_REAL_CACHE = 'proplab_nba_l30_real_cache_v17';
 
     const ALL_30_TEAMS = [
       { abbr: 'BOS', name: 'Boston Celtics', div: 'Atlantic' },
@@ -1504,12 +1504,11 @@
       const wrapper = document.createElement('div');
       wrapper.className = 'relative flex items-stretch gap-2 min-w-full';
 
-      // Κίτρινη οριζόντια ευθεία σε όλο το πλάτος του κουτιού του διαγράμματος
-      const fullLineEl = document.createElement('div');
-      fullLineEl.className = 'absolute left-0 right-0 border-t-2 border-dashed border-amber-400 z-20 pointer-events-none';
-      fullLineEl.style.bottom = `calc(34px + ${linePct}% * (208px / 208px))`;
-      fullLineEl.style.bottom = `${(linePct / 100) * 208 + 34}px`;
-      wrapper.appendChild(fullLineEl);
+      // Κίτρινη γραμμή ακριβώς δεξιά από το νούμερο του ορίου
+      const lineFromNumEl = document.createElement('div');
+      lineFromNumEl.className = 'absolute left-14 right-0 border-t-2 border-dashed border-amber-400 z-20 pointer-events-none';
+      lineFromNumEl.style.bottom = `${(linePct / 100) * 208 + 34}px`;
+      wrapper.appendChild(lineFromNumEl);
 
       const yAxis = document.createElement('div');
       yAxis.className = 'w-14 shrink-0 relative h-52 select-none z-30';
