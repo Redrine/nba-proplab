@@ -390,7 +390,7 @@
 
           <div class="flex items-center justify-between gap-2">
             <label for="minGamesSelect" class="text-xs font-extrabold text-slate-300">Ελάχ. ματς δείγματος:</label>
-            <select id="minGamesSelect" class="bg-bgPanel border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-black text-emerald-300 outline-none focus:border-emerald-400 cursor-pointer">
+            <select id="minGamesSelect" class="bg-bgPanel border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-black text-emerald-300 outline-none focus:border-amber-400 cursor-pointer">
               <option value="5">5+ ματς</option>
               <option value="8">8+ ματς</option>
               <option value="10" selected>10+ ματς</option>
@@ -401,7 +401,7 @@
 
           <div class="flex items-center justify-between gap-2">
             <label for="minHitRateSelect" class="text-xs font-extrabold text-slate-300">Ελάχ. επαλήθευση:</label>
-            <select id="minHitRateSelect" class="bg-bgPanel border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-black text-emerald-300 outline-none focus:border-emerald-400 cursor-pointer">
+            <select id="minHitRateSelect" class="bg-bgPanel border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-black text-emerald-300 outline-none focus:border-amber-400 cursor-pointer">
               <option value="0.75" selected>75%+</option>
               <option value="0.80">80%+</option>
               <option value="0.85">85%+</option>
@@ -711,6 +711,12 @@
         return Math.max(1.5, Math.floor(avg) + 0.5);
       }
       return Math.max(0.5, Math.floor(avg) + 0.5);
+    }
+
+    function getHitRateColorClass(pct) {
+      if (pct >= 75) return 'text-emerald-400';
+      if (pct >= 50) return 'text-amber-400';
+      return 'text-rose-400';
     }
 
     function showToast(msg) {
@@ -1517,7 +1523,7 @@
 
       const kpiPct = document.getElementById('kpiHitPct');
       kpiPct.textContent = `${hitPct}%`;
-      kpiPct.className = `font-mono text-xl font-black ${hitPct >= 70 ? 'text-emerald-400' : hitPct >= 50 ? 'text-amber-400' : 'text-rose-400'}`;
+      kpiPct.className = `font-mono text-xl font-black ${getHitRateColorClass(hitPct)}`;
       document.getElementById('kpiHitFraction').textContent = `(${hits}/${sliceLogs.length})`;
 
       document.getElementById('kpiAvgVal').textContent = avgWin.toFixed(1);
@@ -1663,49 +1669,48 @@
       return evaluateTeamMarketOnGame(leg.teamPropType, leg.side, leg.line, tg);
     }
 
-    function getRealisticCandidateLines(avg, statKey) {
+    function getBookmakerLinesForSide(avg, statKey, side) {
       const safeAvg = Number(avg) || 0;
-      if (safeAvg < 0) return [];
+      if (safeAvg <= 0) return [];
+      const baseHalf = Math.floor(safeAvg) + 0.5;
 
       // Αυστηρός κανόνας STL / BLK:
-      // Μ.Ο. <= 1.5 -> αποκλειστικά 0.5
-      // Μ.Ο. > 1.5  -> κοντά στον Μ.Ο. (π.χ. 1.7-2.2 -> 1.5)
+      // Μ.Ο. <= 1.5 -> 0.5 (με έλεγχο κατεύθυνσης παρακάτω)
+      // Μ.Ο. > 1.5  -> κοντά στον Μ.Ο.
       if (statKey === 'stl' || statKey === 'blk') {
-        if (safeAvg <= 1.5) {
-          return [0.5];
-        }
-        const nearestHalf = Math.floor(safeAvg) + 0.5;
-        const opts = new Set([nearestHalf]);
-        if (Math.abs((nearestHalf - 1.0) - safeAvg) <= 0.65 && (nearestHalf - 1.0) >= 1.5) {
-          opts.add(Number((nearestHalf - 1.0).toFixed(1)));
-        }
-        return Array.from(opts);
+        if (safeAvg <= 1.5) return [0.5];
+        const opts = [baseHalf];
+        if (side === 'OVER') opts.push(Math.max(1.5, Number((baseHalf - 1.0).toFixed(1))));
+        else opts.push(Number((baseHalf + 1.0).toFixed(1)));
+        return Array.from(new Set(opts)).filter(l => l >= 0.5);
       }
 
-      // Συνδυαστικά (PRA, PR, RA, PA, STL+BLK): μόνο γραμμές κοντά στον Μ.Ο.
-      if (COMBO_STAT_KEYS.has(statKey)) {
-        if (safeAvg < 0.8) return [];
-        const baseHalf = Math.floor(safeAvg) + 0.5;
-        const maxDelta = statKey === 'sb' ? 0.6 : 1.5;
-        const rawSteps = [baseHalf - 1.0, baseHalf, baseHalf + 1.0];
-        return rawSteps
-          .filter(line => line >= 0.5 && Math.abs(line - safeAvg) <= maxDelta)
+      if (side === 'OVER') {
+        // Στο OVER: το πολύ 1.0 μονάδα κάτω από τον Μ.Ο. (ή κοντά στον Μ.Ο. για ρεαλιστικά όρια στοιχηματικής)
+        const maxDrop = ['fg3', 'fg2', 'tov', 'sb'].includes(statKey) ? 0.5 : 1.0;
+        const raw = [
+          baseHalf - 1.0,
+          baseHalf,
+          baseHalf + 0.5,
+          baseHalf + 1.0
+        ];
+        return Array.from(new Set(raw))
+          .filter(line => line >= 0.5 && (safeAvg - line) <= maxDrop && (line - safeAvg) <= 1.5)
           .map(line => Number(line.toFixed(1)));
       }
 
-      // Βασικά στατιστικά (PTS, REB, AST, 3PM, 2PM, TO): ρεαλιστικά όρια γύρω από τον Μ.Ο.
-      if (safeAvg < 0.7) return [];
-      const baseHalf = Math.floor(safeAvg) + 0.5;
-      const spread = ['fg3', 'fg2', 'tov'].includes(statKey) ? 1.5 : 3.0;
-      const rawSteps = [
-        baseHalf - 2.0,
+      // Στο UNDER: μόνο όρια κοντά στον Μ.Ο. (όχι "φθηνά" ψηλά όρια εκτός αγοράς)
+      const maxBand = COMBO_STAT_KEYS.has(statKey)
+        ? (statKey === 'sb' ? 0.75 : 2.2)
+        : (['fg3', 'fg2', 'tov'].includes(statKey) ? 1.2 : 2.0);
+      const raw = [
         baseHalf - 1.0,
         baseHalf,
         baseHalf + 1.0,
-        baseHalf + 2.0
+        baseHalf + 1.5
       ];
-      return rawSteps
-        .filter(line => line >= 0.5 && Math.abs(line - safeAvg) <= spread)
+      return Array.from(new Set(raw))
+        .filter(line => line >= 0.5 && Math.abs(line - safeAvg) <= maxBand)
         .map(line => Number(line.toFixed(1)));
     }
 
@@ -1738,13 +1743,15 @@
         allowedConfigs.forEach(sc => {
           const vals = pLogs.map(g => g[sc.key] ?? 0);
           const winAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
-          const linesToTest = getRealisticCandidateLines(winAvg, sc.key);
-          if (!linesToTest.length) return;
+          if (winAvg < 0.7) return;
 
           const sidesToTest = sideFilter === 'BOTH' ? ['OVER', 'UNDER'] : [sideFilter];
 
-          linesToTest.forEach(line => {
-            sidesToTest.forEach(side => {
+          sidesToTest.forEach(side => {
+            const linesToTest = getBookmakerLinesForSide(winAvg, sc.key, side);
+            if (!linesToTest.length) return;
+
+            linesToTest.forEach(line => {
               const hits = vals.filter(v => side === 'OVER' ? v > line : v < line).length;
               const rate = hits / vals.length;
               if (rate < minRateRequired) return;
@@ -1755,19 +1762,19 @@
               const l5Rate = l5Vals.length ? l5Hits / l5Vals.length : rate;
               if (l5Rate < 0.6) return;
 
-              // Αποφυγή "φθηνών" 0.5 STL/BLK όταν ο Μ.Ο. είναι πολύ μακριά (π.χ. 0.2 για Under 0.5 ή 1.4 για Over 0.5)
+              // Αποφυγή "φθηνών" 0.5 STL/BLK όταν ο Μ.Ο. είναι πολύ μακριά
               if ((sc.key === 'stl' || sc.key === 'blk') && line === 0.5) {
                 if (side === 'OVER' && (winAvg < 0.7 || winAvg > 1.35)) return;
                 if (side === 'UNDER' && (winAvg < 0.25 || winAvg > 0.75)) return;
               }
 
-              const closeness = 1 - Math.min(0.5, Math.abs(line - winAvg) / Math.max(1, winAvg));
+              const closeness = 1 - Math.min(0.6, Math.abs(line - winAvg) / Math.max(1, winAvg));
               const defensivePenalty = DEFENSIVE_STAT_KEYS.has(sc.key) ? -8 : 0;
               const tovPenalty = sc.key === 'tov' ? -15 : 0;
               const score =
                 rate * 100 +
                 l5Rate * 12 +
-                closeness * 14 +
+                closeness * 18 +
                 Math.min(8, vals.length * 0.35) +
                 defensivePenalty +
                 tovPenalty;
@@ -1839,7 +1846,7 @@
 
       if (picked.length === 0) {
         showToast(
-          `Δεν βρέθηκαν props με ${minGamesRequired}+ ματς & ${Math.round(minRateRequired * 100)}%+ (${teamsToSearch.length} ομάδες • ${minMins}'+).`
+          `Δεν βρέθηκαν ρεαλιστικά props με ${minGamesRequired}+ ματς & ${Math.round(minRateRequired * 100)}%+ (${teamsToSearch.length} ομάδες • ${minMins}'+).`
         );
         return;
       }
@@ -1851,7 +1858,7 @@
       }
       renderCombo();
       showToast(
-        `Προτάθηκαν ${state.comboLegs.length} props (${minGamesRequired}+ ματς • ${Math.round(minRateRequired * 100)}%+ • ${sideFilter === 'BOTH' ? 'O/U' : sideFilter})`
+        `Προτάθηκαν ${state.comboLegs.length} ρεαλιστικά props (${minGamesRequired}+ ματς • ${Math.round(minRateRequired * 100)}%+)`
       );
     }
 
@@ -1934,7 +1941,9 @@
             Πρόσθεσε <strong>Player Props</strong>, <strong>Νίκη / Χάντικαπ / Πόντους Ομάδας</strong> ή ρύθμισε πλήθος, δείγμα, ποσοστό & ομάδα και πάτησε <strong>✨ Δημιουργία Πρότασης Combo</strong>.
           </div>
         `;
-        document.getElementById('jointHitPct').textContent = '—';
+        const jointPctEl = document.getElementById('jointHitPct');
+        jointPctEl.textContent = '—';
+        jointPctEl.className = 'font-mono text-2xl font-black text-emerald-400';
         document.getElementById('jointHitFraction').textContent = `0/${state.windowSize}`;
         document.getElementById('jointFairOdds').textContent = 'Δίκαιη: —';
         document.getElementById('jointProgressBar').style.width = '0%';
@@ -1967,7 +1976,7 @@
         const labelText = leg.kind === 'player'
           ? `${leg.playerName}: ${leg.side} ${leg.line.toFixed(1)} ${leg.statLabel}`
           : leg.title;
-        const sideColor = leg.side === 'UNDER' ? 'text-rose-400' : 'text-emerald-400';
+        const hitColor = getHitRateColorClass(pct);
 
         const card = document.createElement('div');
         card.className = 'bg-bgCard border border-borderSubtle rounded-xl p-2.5 flex items-center justify-between gap-2';
@@ -1976,7 +1985,7 @@
             ${teamLogoHtml(leg.team, 'w-6 h-6')}
             <div class="min-w-0">
               <div class="text-xs font-black text-white truncate">${labelText}</div>
-              <div class="text-[11px] font-mono font-extrabold mt-0.5 ${sideColor}">
+              <div class="text-[11px] font-mono font-extrabold mt-0.5 ${hitColor}">
                 ${leg.hits}/${leg.totalGames} <span class="text-slate-400 font-semibold">(${pct}%)</span>
               </div>
             </div>
@@ -2001,8 +2010,10 @@
       const jointPct = Math.round(jointProb * 100);
       const indepPct = Math.round(indepProb * 100);
 
+      const jointPctEl = document.getElementById('jointHitPct');
       document.getElementById('jointHitFraction').textContent = `${jointHits}/${evalLen} Κοινά`;
-      document.getElementById('jointHitPct').textContent = `${jointPct}%`;
+      jointPctEl.textContent = `${jointPct}%`;
+      jointPctEl.className = `font-mono text-2xl font-black ${getHitRateColorClass(jointPct)}`;
       document.getElementById('jointFairOdds').textContent = `Δίκαιη: ${formatFairOdds(jointProb)}`;
       document.getElementById('jointProgressBar').style.width = `${jointPct}%`;
       document.getElementById('indepProbPct').textContent = `${indepPct}%`;
