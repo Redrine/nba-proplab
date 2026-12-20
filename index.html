@@ -389,13 +389,13 @@
           </div>
 
           <div class="flex items-center justify-between gap-2">
-            <label for="minGamesSelect" class="text-xs font-extrabold text-slate-300">Ελάχ. ματς δείγματος:</label>
+            <label for="minGamesSelect" class="text-xs font-extrabold text-slate-300">Δείγμα πρότασης (L):</label>
             <select id="minGamesSelect" class="bg-bgPanel border border-borderSubtle rounded-lg px-2 py-1 font-mono text-xs font-black text-emerald-300 outline-none focus:border-amber-400 cursor-pointer">
-              <option value="5">5+ ματς</option>
-              <option value="8">8+ ματς</option>
-              <option value="10" selected>10+ ματς</option>
-              <option value="15">15+ ματς</option>
-              <option value="20">20+ ματς</option>
+              <option value="5">Last 5 ματς</option>
+              <option value="8">Last 8 ματς</option>
+              <option value="10" selected>Last 10 ματς</option>
+              <option value="15">Last 15 ματς</option>
+              <option value="20">Last 20 ματς</option>
             </select>
           </div>
 
@@ -1672,13 +1672,9 @@
       const safeAvg = Number(avg) || 0;
       if (safeAvg <= 0) return [];
 
-      // Η πλησιέστερη .5 γραμμή στον Μ.Ο. (π.χ. 7.5 -> 7.5, 7.2 -> 7.5, 7.8 -> 7.5 ή 8.5)
       const nearestHalf = Math.round(safeAvg - 0.5) + 0.5;
       const floorHalf = Math.floor(safeAvg) + 0.5;
 
-      // Αυστηρός κανόνας STL / BLK:
-      // Μ.Ο. <= 1.5 -> αποκλειστικά 0.5
-      // Μ.Ο. > 1.5  -> μόνο στο όριο του Μ.Ο.
       if (statKey === 'stl' || statKey === 'blk') {
         if (safeAvg <= 1.5) return [0.5];
         if (side === 'UNDER') {
@@ -1692,14 +1688,14 @@
       }
 
       if (side === 'UNDER') {
-        // Στο UNDER: ΑΥΣΤΗΡΑ μόνο στο όριο του Μ.Ο. (απόσταση <= 0.5 από τον Μ.Ο. — ΠΟΤΕ 1-2 μονάδες πάνω)
+        // Στο UNDER: ΑΥΣΤΗΡΑ μόνο στο όριο του Μ.Ο. (απόσταση <= 0.5 από τον Μ.Ο.)
         const candidates = new Set([nearestHalf, floorHalf]);
         return Array.from(candidates)
           .filter(line => line >= 0.5 && Math.abs(line - safeAvg) <= 0.5)
           .map(line => Number(line.toFixed(1)));
       }
 
-      // Στο OVER: το πολύ 1.0 μονάδα κάτω από τον Μ.Ο. (π.χ. Μ.Ο. 7.5 -> 7.5 και 6.5)
+      // Στο OVER: το πολύ 1.0 μονάδα κάτω από τον Μ.Ο.
       const maxDrop = ['fg3', 'fg2', 'tov', 'sb'].includes(statKey) ? 0.5 : 1.0;
       const raw = [
         nearestHalf - 1.0,
@@ -1715,7 +1711,9 @@
     function suggestComboFromSlate() {
       const targetCount = Math.max(2, Math.min(15, Number(state.suggestCount) || 6));
       const minMins = Number(state.minMinutes) || 22;
-      const minGamesRequired = Math.max(4, Number(state.minGames) || 10);
+      // Χρησιμοποιεί ΑΠΟΚΛΕΙΣΤΙΚΑ το δείγμα που είναι επιλεγμένο στο μενού της πρότασης (state.minGames)
+      // και ΔΕΝ επηρεάζεται από το L5/L10/L15/L30 του γραφήματος!
+      const evalWindow = Math.max(5, Math.min(30, Number(state.minGames) || 10));
       const minRateRequired = Number(state.minHitRate) || 0.75;
       const sideFilter = state.suggestSide || 'BOTH';
       const teamsToSearch = resolveSuggestionTeams();
@@ -1725,14 +1723,12 @@
         (state.playersByTeam[teamAbbr] || []).forEach(p => candidatePlayers.push(p));
       });
 
-      const evalWindow = Math.max(minGamesRequired, Math.min(30, state.windowSize || 10));
       const allowedConfigs = STAT_CONFIGS.filter(sc => SUGGEST_ALLOWED_STATS.includes(sc.key));
       const candidates = [];
 
       candidatePlayers.forEach(player => {
-        // Μόνο ενεργά ματς (min > 0) ώστε να μην περνάνε DNP / 4-5 ματς
         const activeLogs = filterLogsByLocation(player.logs || []).filter(g => (g.min ?? 0) > 0);
-        if (activeLogs.length < minGamesRequired) return;
+        if (activeLogs.length < evalWindow) return;
 
         const pLogs = activeLogs.slice(0, evalWindow);
         const avgMin = pLogs.reduce((s, g) => s + (g.min ?? 0), 0) / pLogs.length;
@@ -1754,13 +1750,11 @@
               const rate = hits / vals.length;
               if (rate < minRateRequired) return;
 
-              // Έλεγχος πρόσφατης φόρμας (L5): να μην είναι εκτός ρυθμού στα τελευταία 5
               const l5Vals = vals.slice(0, Math.min(5, vals.length));
               const l5Hits = l5Vals.filter(v => side === 'OVER' ? v > line : v < line).length;
               const l5Rate = l5Vals.length ? l5Hits / l5Vals.length : rate;
               if (l5Rate < 0.6) return;
 
-              // Αποφυγή "φθηνών" 0.5 STL/BLK όταν ο Μ.Ο. είναι πολύ μακριά
               if ((sc.key === 'stl' || sc.key === 'blk') && line === 0.5) {
                 if (side === 'OVER' && (winAvg < 0.7 || winAvg > 1.35)) return;
                 if (side === 'UNDER' && (winAvg < 0.25 || winAvg > 0.75)) return;
@@ -1773,7 +1767,6 @@
                 rate * 100 +
                 l5Rate * 12 +
                 closeness * 18 +
-                Math.min(8, vals.length * 0.35) +
                 defensivePenalty +
                 tovPenalty;
 
@@ -1787,6 +1780,7 @@
                 statLabel: sc.label,
                 side,
                 line,
+                evalWindow,
                 rate,
                 hits,
                 total: vals.length,
@@ -1826,17 +1820,16 @@
           statKey: item.statKey,
           statLabel: item.statLabel,
           side: item.side,
-          line: item.line
+          line: item.line,
+          evalWindow: item.evalWindow
         });
       };
 
-      // 1ο πέρασμα: 1 καλύτερο prop ανά παίκτη
       for (const item of candidates) {
         if (picked.length >= targetCount) break;
         if (canPick(item, false)) commitPick(item);
       }
 
-      // 2ο πέρασμα: αν δεν φτάνουν οι παίκτες, διαφορετικό stat στον ίδιο παίκτη
       for (const item of candidates) {
         if (picked.length >= targetCount) break;
         if (canPick(item, true)) commitPick(item);
@@ -1844,19 +1837,15 @@
 
       if (picked.length === 0) {
         showToast(
-          `Δεν βρέθηκαν ρεαλιστικά props με ${minGamesRequired}+ ματς & ${Math.round(minRateRequired * 100)}%+ (${teamsToSearch.length} ομάδες • ${minMins}'+).`
+          `Δεν βρέθηκαν ρεαλιστικά props στα Last ${evalWindow} ματς με ${Math.round(minRateRequired * 100)}%+ (${teamsToSearch.length} ομάδες • ${minMins}'+).`
         );
         return;
       }
 
       state.comboLegs = picked.slice(0, targetCount);
-      if (state.windowSize < minGamesRequired) {
-        state.windowSize = minGamesRequired;
-        renderCenter();
-      }
       renderCombo();
       showToast(
-        `Προτάθηκαν ${state.comboLegs.length} ρεαλιστικά props (${minGamesRequired}+ ματς • ${Math.round(minRateRequired * 100)}%+)`
+        `Προτάθηκαν ${state.comboLegs.length} props βάσει Last ${evalWindow} ματς (${Math.round(minRateRequired * 100)}%+)`
       );
     }
 
@@ -1925,12 +1914,23 @@
       renderCombo();
     }
 
+    function getActiveComboWindow() {
+      const suggestionWins = state.comboLegs
+        .map(l => l.evalWindow)
+        .filter(w => Number.isFinite(w) && w > 0);
+      if (suggestionWins.length > 0 && suggestionWins.length === state.comboLegs.length) {
+        return suggestionWins[0];
+      }
+      return state.windowSize;
+    }
+
     function renderCombo() {
       syncSuggestScopeSelectUI();
 
       const container = document.getElementById('comboLegsContainer');
+      const activeComboWin = getActiveComboWindow();
       document.getElementById('mobileComboBadge').textContent = state.comboLegs.length;
-      document.getElementById('comboWindowLabel').textContent = `${getLocationLabel()} • L${state.windowSize}`;
+      document.getElementById('comboWindowLabel').textContent = `${getLocationLabel()} • L${activeComboWin}`;
 
       container.innerHTML = '';
       if (state.comboLegs.length === 0) {
@@ -1942,7 +1942,7 @@
         const jointPctEl = document.getElementById('jointHitPct');
         jointPctEl.textContent = '—';
         jointPctEl.className = 'font-mono text-2xl font-black text-emerald-400';
-        document.getElementById('jointHitFraction').textContent = `0/${state.windowSize}`;
+        document.getElementById('jointHitFraction').textContent = `0/${activeComboWin}`;
         document.getElementById('jointFairOdds').textContent = 'Δίκαιη: —';
         document.getElementById('jointProgressBar').style.width = '0%';
         document.getElementById('indepProbPct').textContent = '—';
@@ -1952,11 +1952,16 @@
 
       let indepProb = 1.0;
       const resolved = state.comboLegs.map(leg => {
+        const legWin = leg.evalWindow || state.windowSize;
         const p = leg.kind === 'player'
           ? (state.playersByTeam[leg.team] || []).find(x => x.id === leg.playerId)
           : null;
-        const pLogs = filterLogsByLocation(p ? p.logs : []).slice(0, state.windowSize);
-        const tLogs = filterLogsByLocation(state.teamGameLogs[leg.team] || []).slice(0, state.windowSize);
+        const rawPlayerLogs = filterLogsByLocation(p ? p.logs : []);
+        const activePlayerLogs = leg.evalWindow
+          ? rawPlayerLogs.filter(g => (g.min ?? 0) > 0)
+          : rawPlayerLogs;
+        const pLogs = activePlayerLogs.slice(0, legWin);
+        const tLogs = filterLogsByLocation(state.teamGameLogs[leg.team] || []).slice(0, legWin);
         const totalGames = leg.kind === 'player' ? pLogs.length : tLogs.length;
 
         let hits = 0;
@@ -2142,10 +2147,11 @@
           showToast('Πρόσθεσε πρώτα τουλάχιστον 1 επιλογή!');
           return;
         }
+        const activeComboWin = getActiveComboWindow();
         const lines = state.comboLegs.map(l => l.kind === 'player'
           ? `• ${l.playerName} (${l.team}): ${l.side} ${l.line.toFixed(1)} ${l.statLabel}`
           : `• ${l.title}`);
-        const text = `🏀 PropLab NBA Combo (${getLocationLabel()} • L${state.windowSize})\n${lines.join('\n')}\n📊 Κοινή: ${document.getElementById('jointHitPct').textContent} | ${document.getElementById('jointFairOdds').textContent}`;
+        const text = `🏀 PropLab NBA Combo (${getLocationLabel()} • L${activeComboWin})\n${lines.join('\n')}\n📊 Κοινή: ${document.getElementById('jointHitPct').textContent} | ${document.getElementById('jointFairOdds').textContent}`;
         navigator.clipboard?.writeText(text).catch(() => {});
         showToast('Το δελτίο Combo αντιγράφηκε!');
       };
