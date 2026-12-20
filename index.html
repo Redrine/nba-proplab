@@ -551,7 +551,6 @@
     ];
 
     const SUGGEST_ALLOWED_STATS = ['pts', 'reb', 'ast', 'stl', 'blk', 'fg3', 'fg2', 'tov', 'pra', 'pr', 'ra', 'pa', 'sb'];
-    const COMBO_STAT_KEYS = new Set(['pra', 'pr', 'ra', 'pa', 'sb']);
     const DEFENSIVE_STAT_KEYS = new Set(['stl', 'blk', 'sb']);
 
     const state = {
@@ -1672,45 +1671,44 @@
     function getBookmakerLinesForSide(avg, statKey, side) {
       const safeAvg = Number(avg) || 0;
       if (safeAvg <= 0) return [];
-      const baseHalf = Math.floor(safeAvg) + 0.5;
+
+      // Η πλησιέστερη .5 γραμμή στον Μ.Ο. (π.χ. 7.5 -> 7.5, 7.2 -> 7.5, 7.8 -> 7.5 ή 8.5)
+      const nearestHalf = Math.round(safeAvg - 0.5) + 0.5;
+      const floorHalf = Math.floor(safeAvg) + 0.5;
 
       // Αυστηρός κανόνας STL / BLK:
-      // Μ.Ο. <= 1.5 -> 0.5 (με έλεγχο κατεύθυνσης παρακάτω)
-      // Μ.Ο. > 1.5  -> κοντά στον Μ.Ο.
+      // Μ.Ο. <= 1.5 -> αποκλειστικά 0.5
+      // Μ.Ο. > 1.5  -> μόνο στο όριο του Μ.Ο.
       if (statKey === 'stl' || statKey === 'blk') {
         if (safeAvg <= 1.5) return [0.5];
-        const opts = [baseHalf];
-        if (side === 'OVER') opts.push(Math.max(1.5, Number((baseHalf - 1.0).toFixed(1))));
-        else opts.push(Number((baseHalf + 1.0).toFixed(1)));
-        return Array.from(new Set(opts)).filter(l => l >= 0.5);
+        if (side === 'UNDER') {
+          return Math.abs(nearestHalf - safeAvg) <= 0.5 ? [Number(nearestHalf.toFixed(1))] : [];
+        }
+        const opts = [nearestHalf];
+        if ((safeAvg - (nearestHalf - 1.0)) <= 1.0 && (nearestHalf - 1.0) >= 1.5) {
+          opts.push(Number((nearestHalf - 1.0).toFixed(1)));
+        }
+        return Array.from(new Set(opts));
       }
 
-      if (side === 'OVER') {
-        // Στο OVER: το πολύ 1.0 μονάδα κάτω από τον Μ.Ο. (ή κοντά στον Μ.Ο. για ρεαλιστικά όρια στοιχηματικής)
-        const maxDrop = ['fg3', 'fg2', 'tov', 'sb'].includes(statKey) ? 0.5 : 1.0;
-        const raw = [
-          baseHalf - 1.0,
-          baseHalf,
-          baseHalf + 0.5,
-          baseHalf + 1.0
-        ];
-        return Array.from(new Set(raw))
-          .filter(line => line >= 0.5 && (safeAvg - line) <= maxDrop && (line - safeAvg) <= 1.5)
+      if (side === 'UNDER') {
+        // Στο UNDER: ΑΥΣΤΗΡΑ μόνο στο όριο του Μ.Ο. (απόσταση <= 0.5 από τον Μ.Ο. — ΠΟΤΕ 1-2 μονάδες πάνω)
+        const candidates = new Set([nearestHalf, floorHalf]);
+        return Array.from(candidates)
+          .filter(line => line >= 0.5 && Math.abs(line - safeAvg) <= 0.5)
           .map(line => Number(line.toFixed(1)));
       }
 
-      // Στο UNDER: μόνο όρια κοντά στον Μ.Ο. (όχι "φθηνά" ψηλά όρια εκτός αγοράς)
-      const maxBand = COMBO_STAT_KEYS.has(statKey)
-        ? (statKey === 'sb' ? 0.75 : 2.2)
-        : (['fg3', 'fg2', 'tov'].includes(statKey) ? 1.2 : 2.0);
+      // Στο OVER: το πολύ 1.0 μονάδα κάτω από τον Μ.Ο. (π.χ. Μ.Ο. 7.5 -> 7.5 και 6.5)
+      const maxDrop = ['fg3', 'fg2', 'tov', 'sb'].includes(statKey) ? 0.5 : 1.0;
       const raw = [
-        baseHalf - 1.0,
-        baseHalf,
-        baseHalf + 1.0,
-        baseHalf + 1.5
+        nearestHalf - 1.0,
+        floorHalf - 1.0,
+        nearestHalf,
+        floorHalf
       ];
       return Array.from(new Set(raw))
-        .filter(line => line >= 0.5 && Math.abs(line - safeAvg) <= maxBand)
+        .filter(line => line >= 0.5 && (safeAvg - line) >= -0.5 && (safeAvg - line) <= maxDrop)
         .map(line => Number(line.toFixed(1)));
     }
 
